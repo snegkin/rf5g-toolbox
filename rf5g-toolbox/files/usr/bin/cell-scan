@@ -43,6 +43,8 @@ TSV=/root/cell-scan.tsv   # для отчёта (tools/cell-scan.sh): прого
 EFS=/nv/item_files/modem/lte/rrc/csp/pci_lock
 EFS_F=/nv/item_files/modem/lte/rrc/csp/earfcn_lock
 REG_WAIT=240
+HEAL=/etc/cell-scan.heal  # «интерфейс уровень» — восстановление связи 5gmodem до перебора
+H5G=/usr/share/5gmodem/health.sh
 WL_URLS="https://ya.ru https://www.gosuslugi.ru https://vk.com"
 EX_URLS="https://www.google.com/generate_204 https://1.1.1.1 https://github.com"
 TUN_URL=https://www.gstatic.com/generate_204
@@ -235,7 +237,10 @@ do_unlock() {
 
 # обслуживающая сота: «PCI EARFCN BAND RSRP SINR STATUS PLMN TAC eNB-сектор»
 serving() {
-	at 'AT^DEBUG?' | awk -F': *' '
+	# PLMN — сеть регистрации из MM: X20 в AT^DEBUG? отдаёт общую сеть соты (Ростелеком в сети Т2:
+	# «250 00», а регистрация 25020 — 17.12.2026, DW5829e), и прогоны одного оператора расходились
+	opc=$(mmcli -m any -K 2>/dev/null | awk -F': *' '/^modem.3gpp.operator-code/ { print $2 }')
+	at 'AT^DEBUG?' | awk -F': *' -v opc="$opc" '
 		/^EARFCN/ { split($2, a, "/"); e = a[1] }
 		/^BAND/ { b = $2 }
 		/^PLMN/ { pl = $2; gsub(/ /, "", pl) }
@@ -256,6 +261,7 @@ serving() {
 		/^lte_rsrp:/ { r = $0; sub(/^lte_rsrp:/, "", r); sub(/dBm.*/, "", r) }
 		/lte_snr:/ { s = $0; sub(/.*lte_snr:/, "", s); sub(/dB.*/, "", s) }
 		END { if (st == "" && lte && p != "") st = "REGISTERED"
+		      if (opc ~ /^[0-9]+$/) pl = opc
 		      if (e != "") printf "%s %s B%s %s %s %s %s %s %s\n", p, e, b, r, s, st, pl, t, en }'
 }
 
@@ -489,12 +495,57 @@ freqs() {
 }
 
 # $1 — cell|freq, $2 — максимум для cell, дальше — заданные частоты для freq
+# После снятия фиксации модем остался в 3G — ненадолго «только 4G», затем прежний режим.
+# 17.12.2026, DW5829e: после неудачных фиксаций на 3400 (B7) сидел в HSPA и не искал LTE даже после
+# перезапуска по питанию (LTE service: none, 3G-сота LTE-соседей не даёт); «только 4G» — LTE за 35 с.
+lte_kick() {
+	mm_modem || return 0
+	k=$(mmcli -m any -K 2>/dev/null)
+	echo "$k" | grep -q '^modem.generic.access-technologies.value.*: lte' && return 0
+	cm=$(echo "$k" | sed -n 's/^modem.generic.current-modes *: *//p')
+	case "$cm" in *4g*) ;; *) return 0 ;; esac   # 4G не разрешён — не наше дело
+	allowed=$(echo "$cm" | sed -n 's/.*allowed: *\([^;]*\).*/\1/p' | sed 's/, */|/g')
+	pref=$(echo "$cm" | sed -n 's/.*preferred: *//p')
+	log "модем не в LTE ($cm) — на время только 4G"
+	mmcli -m any --set-allowed-modes=4g >/dev/null 2>&1 || return 0
+	t=0
+	while [ $t -lt 120 ]; do
+		sleep 5; t=$((t + 5))
+		mmcli -m any -K 2>/dev/null | grep -q '^modem.generic.access-technologies.value.*: lte' && break
+	done
+	if [ -n "$pref" ] && [ "$pref" != none ]; then
+		mmcli -m any --set-allowed-modes="$allowed" --set-preferred-mode="$pref" >/dev/null 2>&1
+	else
+		mmcli -m any --set-allowed-modes="$allowed" >/dev/null 2>&1
+	fi
+	log "режим возвращён ($allowed, предпочтение ${pref:-нет}); LTE $([ $t -lt 120 ] && echo "за $t с" || echo "не найден")"
+}
+
+# На время перебора — без восстановления связи 5gmodem: сота под фиксацией регистрируется до 4 мин,
+# сторожевой процесс 5gmodem 4.x считает связь мёртвой и перезагружает модуль (AT+CFUN=1,1) —
+# 17.12.2026 так сорвалась проверка 220/3400. Уровень (heal) у модема свой, 5gmodem читает его
+# на каждой проверке; прежний — в $HEAL (в /etc: перебор оборвался по питанию — вернёт cmd_pref).
+heal_pause() {
+	[ -x $H5G ] && [ ! -s $HEAL ] || return 0
+	i=$(iface); [ -n "$i" ] || return 0
+	sec=$(uci -q show 5gmodem | sed -n "s/^5gmodem\.\([^.]*\)\.network='$i'\$/\1/p" | grep -v '^@' | head -1)
+	echo "$i $(uci -q get 5gmodem.$sec.heal)" > $HEAL; sync
+	$H5G setheal "$i" none >/dev/null 2>&1 && log "восстановление связи 5gmodem для $i — на паузе"
+}
+heal_resume() {
+	[ -s $HEAL ] || return 0
+	read -r i lvl < $HEAL
+	$H5G setheal "$i" $lvl >/dev/null 2>&1 && log "восстановление связи 5gmodem для $i — снова ${lvl:-по умолчанию}"
+	rm -f $HEAL; sync
+}
+
 cmd_scan() {
 	mode=$1; max=${2:-12}
 	active_scan && { say "перебор уже идёт (pid $(cat $ACT))"; exit 1; }
 	[ "$(family)" = unknown ] && { say "модем не опознан"; exit 1; }
 	echo $$ > $ACT
-	trap 'say "прервано — снимаю фиксацию"; PP=fin.; prog sec "Interrupted — removing the cell lock"; do_unlock; rm -f $ACT; prog done fail "Search interrupted, cell lock removed"; exit 1' INT TERM
+	heal_pause
+	trap 'say "прервано — снимаю фиксацию"; PP=fin.; prog sec "Interrupted — removing the cell lock"; do_unlock; heal_resume; rm -f $ACT; prog done fail "Search interrupted, cell lock removed"; exit 1' INT TERM
 	q=/tmp/cell-scan.queue; done_=/tmp/cell-scan.done
 	: > $done_
 	if [ $mode = freq ]; then
@@ -507,6 +558,9 @@ cmd_scan() {
 		# под фиксацией модем соседей не показывает (X55 — вовсе) — соты, увиденные раньше
 		[ -s $q ] || [ ! -s $SEEN ] || awk '{ print -$3 * 10, $1, $2, $3 }' $SEEN | sort -n | awk '!s[$2" "$3]++ { print $2, $3, $4 }' > $q
 	fi
+	# без адреса проверка без фиксации дала бы «нет интернета» (17.12.2026: интерфейс модема ещё не
+	# поднялся после прошлого перебора) — сначала дождаться регистрации и адреса
+	has_ip "$(wdev)" || { say "у модема нет адреса — жду"; wait_reg || say "адреса так и нет — проверяю как есть"; }
 	set -- $(serving)
 	RUN=$(date '+%F %T'); FAM=$(family); MODE=$mode
 	[ -s $TSV ] || printf 'run\tmodel\ttarget\theld\tplmn\ttac\tpci\tearfcn\tband\tenb\trsrp\tsinr\tverdict\twl\tex\ttun\tdetails\turl\ttime\tmode\n' > $TSV
@@ -563,6 +617,10 @@ cmd_scan() {
 	PP=fin.; prog sec "Finishing"
 	do_unlock
 	prog run fin.reg "Modem back" "waiting for registration…"
+	# регистрация в любой сети (в 3G обслуживающей LTE-соты нет — wait_reg ждал бы до конца), затем LTE
+	t=0; until mmcli -m any -K 2>/dev/null | grep -qE '^modem.generic.state *: (registered|connected)'; do
+		[ $t -ge 180 ] && break; sleep 5; t=$((t + 5)); mm_modem && mm_disabled_kick; done
+	lte_kick
 	if wait_reg; then
 		say "вернулся: $(serving | awk '{print "PCI "$1" EARFCN "$2" "$3}')"
 		set -- $(serving); prog ok fin.reg "Modem back" "PCI %s / EARFCN %s / %s, RSRP %s dBm" "$1" "$2" "$3" "$4"
@@ -570,6 +628,7 @@ cmd_scan() {
 		say "модем ещё не зарегистрировался — им займётся sim-guard"
 		prog warn fin.reg "Modem back" "not registered yet — sim-guard will take care of it"
 	fi
+	heal_resume
 	rm -f $ACT
 	say "итог в $LOG"
 	prog done $([ $nopen -gt 0 ] && echo ok || echo warn) "Cells checked: %s; without restrictions: %s (including the current one without lock)" $n $nopen
@@ -630,6 +689,7 @@ pref_health() {  # интернет через модем: хоть один о�
 }
 cmd_pref() {
 	mkdir -p $PS
+	active_scan || heal_resume   # перебор оборвался (питание, kill -9) — вернуть восстановление связи 5gmodem
 	pci=$(pget pci); e=$(pget earfcn); mode=$(pget mode); fail=$(pget fail); retry=$(pget retry)
 	case "$fail" in ''|*[!0-9]*) fail=10 ;; esac
 	case "$retry" in ''|*[!0-9]*) retry=60 ;; esac
