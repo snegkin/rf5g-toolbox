@@ -240,6 +240,8 @@ serving() {
 	# PLMN — сеть регистрации из MM: X20 в AT^DEBUG? отдаёт общую сеть соты (Ростелеком в сети Т2:
 	# «250 00», а регистрация 25020 — 17.12.2026, DW5829e), и прогоны одного оператора расходились
 	opc=$(mmcli -m any -K 2>/dev/null | awk -F': *' '/^modem.3gpp.operator-code/ { print $2 }')
+	# MM без кода (модем не собран, нет регистрации) — последний известный, иначе строка уходит в 25000
+	case "$opc" in [0-9][0-9][0-9][0-9]*) echo "$opc" > /tmp/cell-scan.plmn ;; *) opc=$(cat /tmp/cell-scan.plmn 2>/dev/null) ;; esac
 	at 'AT^DEBUG?' | awk -F': *' -v opc="$opc" '
 		/^EARFCN/ { split($2, a, "/"); e = a[1] }
 		/^BAND/ { b = $2 }
