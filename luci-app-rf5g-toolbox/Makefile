@@ -4,7 +4,7 @@ include $(TOPDIR)/rules.mk
 LUCI_TITLE:=LuCI page for RF5G Toolbox
 LUCI_DEPENDS:=+rf5g-toolbox +luci-base +rpcd-mod-ucode
 LUCI_PKGARCH:=all
-PKG_VERSION:=1.0.0
+PKG_VERSION:=1.0.1
 PKG_RELEASE:=1
 
 PKG_LICENSE:=MIT
