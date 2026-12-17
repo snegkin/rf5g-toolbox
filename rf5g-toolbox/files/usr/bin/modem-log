@@ -9,7 +9,7 @@
 #   dev=vid:pid#номер на шине (сменился между строками — модем переэнумеровался)
 #   mm=состояние ModemManager, tech, q=качество %, rsrp/rsrq/snr (через ModemManager или, у X55, mbimcli
 #   с earfcn/pci/cell обслуживающей вышки),
-#   if=интерфейс up/down и адрес, tun=туннель через socks sing-box (код HTTP), usberr=ошибки USB в dmesg
+#   if=интерфейс up/down и адрес, tun=туннель через socks xray (код HTTP), usberr=ошибки USB в dmesg
 
 LOG=/root/modem.log
 MAX=1048576
@@ -99,7 +99,7 @@ if [ -n "$IF" ] && [ "$(ifstatus $IF 2>/dev/null | jsonfilter -e @.up)" = true ]
 fi
 
 tun=-
-pidof sing-box >/dev/null && tun=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -x socks5h://127.0.0.1:7896 https://www.gstatic.com/generate_204)
+pidof xray >/dev/null && tun=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -x socks5h://127.0.0.1:7896 https://www.gstatic.com/generate_204)
 
 usberr=$(dmesg | grep -cE 'usb [0-9-]+:.*error|USB disconnect')
 

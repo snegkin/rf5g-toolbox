@@ -58,7 +58,7 @@ const JOB_HINT = {
 	test: _('Directly through the modem, bypassing the tunnel: the whitelist (ya.ru, gosuslugi.ru, vk.com) and outside it ' +
 		'(google.com, 1.1.1.1, github.com), then the tunnel via the bypass server. About a minute.'),
 	test_speed: _('Same as “Check sites” plus a 15 s speed test: download and upload, directly and through the tunnel. 1.5–2 minutes.'),
-	subs_update: _('Download all enabled subscriptions and rebuild the sing-box config; if it changed, restart sing-box.'),
+	subs_update: _('Download all enabled subscriptions and rebuild the xray config; if it changed, restart xray.'),
 	modem_reset: _('Cut USB power for 5 s, wait for the modem to power up and register. The connection drops for 1–3 minutes.'),
 	unlock: _('Clear the cell lock in the modem, restore all bands, restart the modem and wait for registration.')
 };
@@ -83,12 +83,10 @@ function fmtTime(t) {
 	return d.toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-// zashboard (панель sing-box, clash API :9090): адрес сразу с параметрами сервера — без экрана настройки.
-// Без type=singbox: в zashboard из ssclash это режим «sing-box API» (не clash API) — подключение не проходит,
-// панель остаётся на экране настройки (17.12.2026); новые версии параметр type игнорируют
-function dashUrl() {
-	const h = window.location.hostname;
-	return `http://${h}:9090/ui/#/setup?hostname=${encodeURIComponent(h)}&port=9090&http=1`;
+// сервер в списке: без префикса группы (wl/, rg/) и с задержкой последней проверки xray
+function serverTitle(x) {
+	const name = x.tag.replace(/^(wl|rg)\//, '');
+	return `${name} — ${x.alive ? _('%s ms').format(x.delay) : _('no answer')}`;
 }
 
 // диапазон LTE по EARFCN (как band_of в cell-scan)
@@ -279,10 +277,21 @@ return view.extend({
 	// ---- состояние ----
 	renderStatus: function(st) {
 		const v = st.vpn || {}, m = st.modem || {}, s = st.scan || {};
-		const sel = E('select', { 'class': 'cbi-input-select', 'change': ev => this.setGroup(ev.target.value) },
-			(v.groups || []).map(g => E('option', { 'value': g, 'selected': g == v.select ? '' : null }, GROUP_TITLE[g] || g)));
-		const now = [ v.auto && `auto → ${v.auto}`, v.whitelist && `whitelist → ${v.whitelist}`, v.regular && `regular → ${v.regular}` ]
-			.filter(x => x).join('; ');
+		// группы, а под ними каждый сервер (можно выбрать и тот, что не ответил на проверку)
+		const opt = (val, title) => E('option', { 'value': val, 'selected': val == v.select ? '' : null }, title);
+		const srv = (pfx, label) => {
+			const list = (v.servers || []).filter(x => x.tag.startsWith(pfx))
+				.sort((a, b) => (b.alive - a.alive) || (a.delay - b.delay) || a.tag.localeCompare(b.tag));
+			return list.length ? E('optgroup', { 'label': label }, list.map(x => opt(x.tag, serverTitle(x)))) : '';
+		};
+		const sel = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:100%', 'change': ev => this.setGroup(ev.target.value) }, [
+			E('optgroup', { 'label': _('Groups') }, (v.groups || []).map(g => opt(g, GROUP_TITLE[g] || g))),
+			srv('wl/', _('Whitelist bypass servers')),
+			srv('rg/', _('Ordinary servers'))
+		]);
+		const short = t => t ? t.replace(/^(wl|rg)\//, '') : '—';
+		const now = Object.keys(v.picks || {}).map(g => `${g} → ${short(v.picks[g])}`).join('; ');
+		const alive = (v.servers || []).filter(x => x.alive).length;
 		const port = m.port ? (/^cdc-wdm/.test(m.port) ? `${m.port} (MBIM/QMI)` : _('%s (AT, PPP — sim-guard will restart ModemManager)').format(m.port)) : '—';
 		const modemText = m.present
 			? `${m.model || _('modem')}: ${m.state || '?'}${m.failed && m.failed != '--' ? ` (${m.failed})` : ''}; ` +
@@ -290,23 +299,21 @@ return view.extend({
 			: _('ModemManager does not see a modem');
 		return E('table', { 'class': 'table' }, [
 			row('VPN', v.running ? (v.api ? _('running') : _('service started, API does not answer')) : E('b', {}, _('not running'))),
-			row(_('Server group'), v.api ? E('span', {}, [ sel, ' ',
-				E('a', { 'class': 'cbi-button cbi-button-action', 'href': dashUrl(), 'target': '_blank', 'rel': 'noreferrer',
-					'style': 'text-decoration:none' }, _('Pick a server manually (zashboard) ↗')) ]) : '—'),
-			row(_('Selected now'), now || '—'),
+			row(_('Server group'), (v.servers || []).length ? sel : '—'),
+			row(_('Selected now'), v.api ? (now || '—') : _('xray does not answer')),
+			row(_('Servers answering'), v.api ? _('%d of %d (checked by xray once a minute)').format(alive, (v.servers || []).length) : '—'),
 			row(_('Subscriptions'), (v.subs || []).map(x => _('%s (copy %s)').format(x.name, fmtTime(x.cached))).join(', ') || '—'),
 			row(_('Config built'), fmtTime(v.config_mtime)),
 			row(_('Default route'), st.wan || '—'),
 			row(_('Modem'), modemText),
 			row(_('Modem port'), port),
-			row(_('Cell lock'), s.locked ? `${lockText(s.locked)}${s.active ? ` (${_('search in progress')})` : ''}` : _('none')),
-			row(_('sing-box panel'), E('a', { 'href': dashUrl(), 'target': '_blank', 'rel': 'noreferrer' }, `zashboard — ${window.location.hostname}:9090`))
+			row(_('Cell lock'), s.locked ? `${lockText(s.locked)}${s.active ? ` (${_('search in progress')})` : ''}` : _('none'))
 		]);
 	},
 
 	setGroup: function(g) {
 		return callSelect(g).then(r => {
-			ui.addNotification(null, E('p', r.ok ? _('Group: %s').format(g) : _('Could not switch (%s)').format(r.code || errText(r))), r.ok ? 'info' : 'warning');
+			ui.addNotification(null, E('p', r.ok ? _('Selected: %s').format(GROUP_TITLE[g] || g.replace(/^(wl|rg)\//, '')) : _('Could not switch (%s)').format(r.code || errText(r))), r.ok ? 'info' : 'warning');
 			return this.refresh();
 		});
 	},
@@ -545,7 +552,7 @@ return view.extend({
 	},
 
 	runUpgrade: function() {
-		if (!confirm(_('Install RF5G Toolbox %s? sing-box restarts (a few seconds without the tunnel), reload the page afterwards.').format(this.upgLatest)))
+		if (!confirm(_('Install RF5G Toolbox %s? xray restarts (a few seconds without the tunnel), reload the page afterwards.').format(this.upgLatest)))
 			return;
 		return callJobStart('upgrade').then(r => {
 			if (r.error) return ui.addNotification(null, E('p', errText(r)), 'warning');

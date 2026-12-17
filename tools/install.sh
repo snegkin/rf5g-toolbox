@@ -16,7 +16,7 @@
 #   ставится файлом; .apk проверяется ключом фида из официального установщика. Стоящий не обновляет.
 #   Не вышло — предупреждение, дальше без него (своя ветка lte + сторож).
 # Аргументы — conf-файлы подписок (формат rf5g-toolbox/files/usr/share/rf5g/sub.conf.example), не голые ссылки.
-# Ставит sing-box и зависимости, кладёт скрипты, conf-файлы подписок, cron (подписки, сторож LTE,
+# Ставит xray и зависимости, кладёт скрипты, conf-файлы подписок, cron (подписки, сторож LTE,
 # журнал модема modem-log), включает службу.
 # SSClash (если стоит) выключает: два прокси на одном br-lan конфликтуют.
 set -e
@@ -52,7 +52,7 @@ R="ssh -o LogLevel=ERROR $H"
 
 # пакеты: curl — скачивание подписки и сторож, kmod-nft-tproxy — перехват трафика LAN
 $R 'set -e
-	PKGS="sing-box curl ca-bundle kmod-nft-tproxy"
+	PKGS="xray-core curl ca-bundle kmod-nft-tproxy"
 	need=""
 	if command -v apk >/dev/null; then
 		for p in $PKGS; do apk info -e $p >/dev/null 2>&1 || need="$need $p"; done
@@ -63,8 +63,8 @@ $R 'set -e
 	else
 		echo "нет ни apk, ни opkg" >&2; exit 1
 	fi
-	command -v sing-box >/dev/null || { echo "sing-box не установился" >&2; exit 1; }
-	sing-box version | head -1'
+	command -v xray >/dev/null || { echo "xray не установился" >&2; exit 1; }
+	xray version | head -1'
 
 # luci-app-5gmodem, если его нет (по умолчанию; --no-5gmodem — не ставить): пакет последней версии
 # скачивается здесь (tools/fetch-5gmodem.sh → private/pkg/5gmodem/<версия>/) и ставится на роутер файлом —
@@ -97,21 +97,7 @@ if [ -n "$G5" ]; then
 	fi
 fi
 
-# панель sing-box (clash API :9090): есть у ssclash (/opt/clash/ui) — берём её; нет — zashboard последней
-# версии, скачанный здесь (tools/fetch-zashboard.sh → private/pkg/zashboard/<версия>/ui), в /usr/share/rf5g/ui
-if $R '[ -f /opt/clash/ui/index.html ]'; then
-	echo "панель: ssclash (/opt/clash/ui)"
-elif ! ZD=$(tools/fetch-zashboard.sh); then
-	echo "панель: zashboard нет ни в сети, ни локально — без панели (выбор группы — на странице LuCI)" >&2
-elif [ "$($R 'cat /usr/share/rf5g/ui/VERSION 2>/dev/null')" = "$(cat "$ZD/ui/VERSION")" ]; then
-	echo "панель: zashboard $(cat "$ZD/ui/VERSION") уже стоит"
-else
-	echo "панель: ставлю zashboard $(cat "$ZD/ui/VERSION") в /usr/share/rf5g/ui"
-	tar -C "$ZD/ui" -czf - . | $R 'rm -rf /usr/share/rf5g/ui.new; mkdir -p /usr/share/rf5g/ui.new &&
-		tar -xzf - -C /usr/share/rf5g/ui.new && rm -rf /usr/share/rf5g/ui && mv /usr/share/rf5g/ui.new /usr/share/rf5g/ui'
-fi
-
-$R '/etc/init.d/sing-box disable 2>/dev/null; /etc/init.d/sing-box stop 2>/dev/null
+$R 'for s in sing-box xray; do /etc/init.d/$s disable 2>/dev/null; /etc/init.d/$s stop 2>/dev/null; done
 	[ -x /etc/init.d/clash ] && { /etc/init.d/clash stop; /etc/init.d/clash disable; } 2>/dev/null
 	mkdir -p /usr/share/rf5g /etc/rf5g/subs.d /etc/rf5g/cache
 	chmod 700 /etc/rf5g /etc/rf5g/subs.d; true'
@@ -241,4 +227,4 @@ $R 'grep -q rf5g-update /etc/crontabs/root 2>/dev/null || echo "41 */6 * * * /us
 	/etc/init.d/cron enable; /etc/init.d/cron restart
 	rf5g-update --no-restart && /etc/init.d/rf5g enable &&
 	{ /etc/init.d/rf5g running && /etc/init.d/rf5g restart || /etc/init.d/rf5g start; }'
-echo "готово; панель: http://<lan-адрес роутера>:9090/ui"
+echo "готово; выбор сервера — страница LuCI «Службы → RF5G Toolbox» или rf5g-select на роутере"

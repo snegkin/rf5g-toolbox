@@ -8,7 +8,7 @@
 #   wifi-join -r              удалить клиента (с ключом сети), интерфейс wwan и правило доступа
 #   wifi-join -a              только обновить правило доступа под текущую сеть Wi-Fi
 # После подключения — правило межсетевого экрана «Allow-admin-wifi-join»: из ЭТОЙ сети Wi-Fi (её подсеть,
-# напр. 192.168.1.0/24) открыты SSH 22, LuCI 80/443 и панель sing-box 9090. Через LTE (другие адреса)
+# напр. 192.168.1.0/24) открыты SSH 22 и LuCI 80/443. Через LTE (другие адреса)
 # правило ничего не открывает; -d его выключает, -r удаляет.
 # Радио выбирается по лучшему сигналу. Если за 45 с адрес не получен — настройки откатываются
 # (иначе на некоторых драйверах точка доступа на том же радио так и останется выключенной).
@@ -56,11 +56,11 @@ admin_rule() {
 	uci set firewall.wifi_join_admin.src=wan
 	uci set firewall.wifi_join_admin.src_ip="$NETWORK/$PREFIX"
 	uci set firewall.wifi_join_admin.proto=tcp
-	uci set firewall.wifi_join_admin.dest_port='22 80 443 9090'
+	uci set firewall.wifi_join_admin.dest_port='22 80 443'
 	uci set firewall.wifi_join_admin.target=ACCEPT
 	uci -q delete firewall.wifi_join_admin.enabled   # после wifi-join -d
 	uci commit firewall; /etc/init.d/firewall reload >/dev/null 2>&1
-	say "доступ из $NETWORK/$PREFIX: ssh root@$_ip, LuCI http://$_ip, панель http://$_ip:9090/ui"
+	say "доступ из $NETWORK/$PREFIX: ssh root@$_ip, LuCI http://$_ip"
 }
 # выключить, не удаляя (wifi-join -d): ручное включение клиента и правила в LuCI вернёт доступ
 admin_rule_off() {

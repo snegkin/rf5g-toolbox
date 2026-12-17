@@ -160,10 +160,6 @@ msgstr "Проверено сот: %s; без ограничений: %s (с у�
 msgid "Check"
 msgstr "Проверить"
 
-#: rf5g-toolbox/files/usr/bin/rf5g-update:100 rf5g-toolbox/files/usr/bin/rf5g-update:134 rf5g-toolbox/files/usr/bin/rf5g-update:137
-msgid "Check (sing-box check)"
-msgstr "Проверка (sing-box check)"
-
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:46
 msgid "Check sites"
 msgstr "Проверить сайты"
@@ -228,10 +224,6 @@ msgstr "Выключить"
 msgid "Done"
 msgstr "Готово"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:59
-msgid "Download all enabled subscriptions and rebuild the sing-box config; if it changed, restart sing-box."
-msgstr "Скачать все включённые подписки и пересобрать конфиг sing-box; конфиг изменился — перезапустить sing-box."
-
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:483
 msgid "Download directly for up to"
 msgstr "Скачивать напрямую до"
@@ -263,10 +255,6 @@ msgstr "Порог отката — не меньше 3 минут"
 #: rf5g-toolbox/files/usr/bin/cell-scan:466
 msgid "Finishing"
 msgstr "Завершение"
-
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:299
-msgid "Group: %s"
-msgstr "Группа: %s"
 
 #: rf5g-toolbox/files/usr/bin/cell-scan:258
 msgid "HTTP %s"
@@ -447,10 +435,6 @@ msgstr "PCI 0–503"
 #: luci-app-rf5g-toolbox/root/usr/share/rpcd/ucode/luci.rf5g:390
 msgid "Period: 0, 1, 2, 3, 4, 6, 8, 12 or 24 h"
 msgstr "Период: 0, 1, 2, 3, 4, 6, 8, 12 или 24 ч"
-
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:285
-msgid "Pick a server manually (zashboard) ↗"
-msgstr "Выбрать сервер вручную (zashboard) ↗"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:325
 msgid "Preferred cell"
@@ -1152,10 +1136,6 @@ msgstr "regular — обычные серверы"
 msgid "removed"
 msgstr "снята"
 
-#: rf5g-toolbox/files/usr/bin/rf5g-update:152
-msgid "restarting sing-box…"
-msgstr "перезапуск sing-box…"
-
 #: rf5g-toolbox/files/usr/bin/cell-scan:133
 msgid "restored: %s"
 msgstr "возвращены: %s"
@@ -1191,18 +1171,6 @@ msgstr "обслуживает"
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:431
 msgid "show the link and HWID"
 msgstr "показать ссылку и HWID"
-
-#: rf5g-toolbox/files/usr/bin/rf5g-update:99
-msgid "sing-box config"
-msgstr "Конфигурация sing-box"
-
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:293
-msgid "sing-box panel"
-msgstr "Панель sing-box"
-
-#: rf5g-toolbox/files/usr/bin/rf5g-update:154
-msgid "sing-box restarted"
-msgstr "sing-box перезапущен"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:152
 msgid "skipped"
@@ -1382,9 +1350,6 @@ msgstr "Установить %s"
 msgid "Update available: %s"
 msgstr "Есть обновление: %s"
 
-msgid "Install RF5G Toolbox %s? sing-box restarts (a few seconds without the tunnel), reload the page afterwards."
-msgstr "Установить RF5G Toolbox %s? sing-box перезапустится (несколько секунд без туннеля), после — обновите страницу."
-
 msgid "RF5G Toolbox update"
 msgstr "Обновление RF5G Toolbox"
 
@@ -1483,3 +1448,45 @@ msgstr "вручную"
 
 msgid "search"
 msgstr "поиск"
+
+msgid "Download all enabled subscriptions and rebuild the xray config; if it changed, restart xray."
+msgstr "Скачать все включённые подписки и пересобрать конфиг xray; конфиг изменился — перезапустить xray."
+
+msgid "%s ms"
+msgstr "%s мс"
+
+msgid "Groups"
+msgstr "Группы"
+
+msgid "Whitelist bypass servers"
+msgstr "Серверы обхода белых списков"
+
+msgid "Ordinary servers"
+msgstr "Обычные серверы"
+
+msgid "xray does not answer"
+msgstr "xray не отвечает"
+
+msgid "Servers answering"
+msgstr "Отвечают серверы"
+
+msgid "%d of %d (checked by xray once a minute)"
+msgstr "%d из %d (xray проверяет раз в минуту)"
+
+msgid "Selected: %s"
+msgstr "Выбрано: %s"
+
+msgid "Install RF5G Toolbox %s? xray restarts (a few seconds without the tunnel), reload the page afterwards."
+msgstr "Установить RF5G Toolbox %s? xray перезапустится (несколько секунд без туннеля), после — обновите страницу."
+
+msgid "xray config"
+msgstr "Конфигурация xray"
+
+msgid "Check (xray -test)"
+msgstr "Проверка (xray -test)"
+
+msgid "restarting xray…"
+msgstr "перезапуск xray…"
+
+msgid "xray restarted"
+msgstr "xray перезапущен"

@@ -32,7 +32,7 @@ router_info() {
 		[ -d /usr/share/5gmodem ] && echo "g5=1"
 		[ -x /etc/init.d/rf5g ] && echo "happ=1"
 		echo "subs=$(ls /etc/rf5g/subs.d 2>/dev/null | tr "\n" " ")"
-		pidof sing-box >/dev/null && echo "sb=1"
+		pidof xray >/dev/null && echo "sb=1"
 		W=$(ls /sys/class/usbmisc 2>/dev/null | grep cdc-wdm | head -1)
 		if [ -n "$W" ]; then
 			D=$(dirname "$(readlink -f /sys/class/usbmisc/$W/device)")
@@ -76,7 +76,7 @@ router_summary() {
 	fi
 	if [ -n "$(info happ)" ]; then
 		s+="RF5G Toolbox установлен, подписки: $(info subs)"
-		[ -n "$(info sb)" ] && s+=", sing-box работает" || s+=", sing-box НЕ запущен"
+		[ -n "$(info sb)" ] && s+=", xray работает" || s+=", xray НЕ запущен"
 	else
 		s+="RF5G Toolbox не установлен"
 	fi
@@ -225,7 +225,7 @@ do_install() {
 	ask_host || return
 	choose_subs || return
 	opts=$(wt --checklist "$(router_summary)\n\nЧто сделать:" 20 78 3 \
-		vpn "поставить/обновить RF5G Toolbox (sing-box, подписки, cron)" ON \
+		vpn "поставить/обновить RF5G Toolbox (xray, подписки, cron)" ON \
 		lte "настроить модем: APN, только IPv4, LTE основным каналом" $([ -n "$(info modem)" ] && echo ON || echo OFF)) || return
 	[[ "$opts" == *vpn* ]] || { msg "Без установки VPN делать нечего"; return; }
 	if [[ "$opts" == *lte* ]]; then
@@ -240,7 +240,7 @@ do_install() {
 	echo "tools/install.sh ${args[*]} $HOST $SUBS"; echo
 	# shellcheck disable=SC2086
 	if tools/install.sh "${args[@]}" "$HOST" $SUBS; then
-		echo; echo "Установка прошла. Туннель поднимается до 1–2 минут (sing-box выбирает сервер)."
+		echo; echo "Установка прошла. Туннель поднимается до 1–2 минут (xray проверяет серверы)."
 	else
 		echo; echo "УСТАНОВКА ЗАВЕРШИЛАСЬ С ОШИБКОЙ (см. выше)."
 	fi
@@ -293,8 +293,7 @@ do_status() {
 		router_summary; echo
 		"${SSH[@]}" "$HOST" '
 			printf "Туннель: "; curl -s -m 15 -o /dev/null -w "%{http_code} за %{time_total} с\n" -x socks5h://127.0.0.1:7896 https://www.gstatic.com/generate_204 || echo "не отвечает"
-			g() { printf "  %s → %s\n" "$1" "$(curl -s -m5 http://127.0.0.1:9090/proxies/$2 | jsonfilter -e @.now 2>/dev/null)"; }
-			g select select; g auto auto; g whitelist whitelist
+			rf5g-select 2>&1 | sed "s/^/  /"
 			printf "Маршрут по умолчанию: "; ip r | sed -n "1s/ proto.*//p"
 			echo; [ -x /usr/bin/modem-log ] && { modem-log stats; echo; echo "Последние записи:"; modem-log show 12; }'
 	} > "$TMP/status" 2>&1

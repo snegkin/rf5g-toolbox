@@ -2,7 +2,7 @@
 # RF5G Toolbox: первая установка и переход со старого имени (happ-vpn, до 17.12.2026).
 # Запускается один раз после установки пакета (и при загрузке, пока не завершится успешно).
 
-# ---- перенос с happ-vpn: подписки, кэш, конфиг sing-box, настройки, панель ----
+# ---- перенос с happ-vpn: подписки, кэш, конфиг, настройки, панель ----
 if [ -d /etc/happ-vpn ]; then
 	/etc/init.d/happ-vpn stop 2>/dev/null; /etc/init.d/happ-vpn disable 2>/dev/null
 	mkdir -p /etc/rf5g/subs.d /etc/rf5g/cache
@@ -49,9 +49,10 @@ for p in /root/modem.log /root/cell-scan.tsv /root/cell-scan.log /etc/modem-mode
 done
 
 # служба: есть подписки — собрать конфиг и запустить
-/etc/init.d/sing-box disable 2>/dev/null; /etc/init.d/sing-box stop 2>/dev/null
+# ядро — xray под своей службой rf5g: службы пакетов sing-box и xray-core не нужны
+for s in sing-box xray; do /etc/init.d/$s disable 2>/dev/null; /etc/init.d/$s stop 2>/dev/null; done
 if ls /etc/rf5g/subs.d/*.conf >/dev/null 2>&1; then
-	# конфиг sing-box — заново из сохранённых копий подписок (в старом были пути happ-vpn)
+	# конфиг xray — заново из сохранённых копий подписок (старый мог быть конфигом sing-box)
 	/usr/bin/rf5g-update --offline
 	/etc/init.d/rf5g enable
 	/etc/init.d/rf5g restart 2>/dev/null || /etc/init.d/rf5g start

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Скачивает подписки Happ (/etc/rf5g/subs.d/*.conf) с заголовками устройств и пересобирает конфиг sing-box.
+# Скачивает подписки Happ (/etc/rf5g/subs.d/*.conf) с заголовками устройств и пересобирает конфиг xray.
 # Последняя удачная копия каждой подписки хранится в /etc/rf5g/cache: если подписка не скачалась,
 # её серверы остаются в конфиге. Итог по каждой — /etc/rf5g/cache/<имя>.status
 # («ok|fail|empty|off <время> <серверов> <текст>»), его показывает страница LuCI.
@@ -10,6 +10,7 @@
 #   rf5g-update --test <имя>  — скачать одну подписку и показать, сколько в ней серверов (конфиг не трогает)
 # Настройки — /etc/config/rf5g, секция update: timeout_direct (с, 40), timeout_tunnel (с, 180),
 # via_tunnel (1 — если напрямую не скачалась, пробовать через свой туннель). Расписание — cron (страница LuCI).
+# Выбор группы или сервера (vpn.select, см. rf5g-select) входит в конфиг при сборке.
 # В conf подписки ENABLED='0' — подписка выключена: не скачивается и в конфиг не входит.
 
 OPT=$1
@@ -96,8 +97,8 @@ trap again EXIT
 ARGS=""; nok=0; nbad=0
 prog sec "Subscriptions"
 for f in /etc/rf5g/subs.d/*.conf; do [ -f "$f" ] && prog wait "s.$(basename "$f" .conf)" "$(basename "$f" .conf)" "waiting"; done
-prog sec "sing-box config"
-prog wait c.build "Build" "waiting"; prog wait c.check "Check (sing-box check)" "waiting"; prog wait c.apply "Apply" "waiting"
+prog sec "xray config"
+prog wait c.build "Build" "waiting"; prog wait c.check "Check (xray -test)" "waiting"; prog wait c.apply "Apply" "waiting"
 for f in /etc/rf5g/subs.d/*.conf; do
 	[ -f "$f" ] || continue
 	load "$f"
@@ -122,7 +123,7 @@ done
 [ -n "$ARGS" ] || { log "no subscriptions available"; prog fail c.build "Build" "no subscriptions"; prog done fail "No subscriptions"; exit 1; }
 
 prog run c.build "Build" "building…"
-if ! ucode /usr/share/rf5g/convert.uc $ARGS > "$T/config.json.new" 2> "$T/convert.log"; then
+if ! RF5G_SELECT=$(uci -q get rf5g.vpn.select) ucode /usr/share/rf5g/convert.uc $ARGS > "$T/config.new.json" 2> "$T/convert.log"; then
 	log "convert failed: $(cat "$T/convert.log")"
 	prog fail c.build "Build" "error: %s" "$(tail -1 "$T/convert.log")"; prog done fail "The config was not built, the previous one is in use"
 	exit 1
@@ -131,27 +132,27 @@ built=$(tail -1 "$T/convert.log" | sed 's/^rf5g: //')
 set -- $(echo "$built" | tr -c '0-9\n' ' ')
 nsrv=$1; nwl=$2; nrg=$3
 prog ok c.build "Build" "%s servers (whitelist %s, regular %s)" $nsrv $nwl $nrg
-prog run c.check "Check (sing-box check)" "checking…"
-if ! sing-box check -c "$T/config.json.new" 2> "$T/check.log"; then
-	log "sing-box check failed: $(head -c 300 "$T/check.log")"
-	prog fail c.check "Check (sing-box check)" "%s" "$(head -c 200 "$T/check.log" | tr '\t\n' '  ')"; prog done fail "The config has errors, the previous one is in use"
+prog run c.check "Check (xray -test)" "checking…"
+if ! xray run -test -c "$T/config.new.json" > "$T/check.log" 2>&1; then
+	log "xray -test failed: $(grep -v deprecated "$T/check.log" | head -c 300)"
+	prog fail c.check "Check (xray -test)" "%s" "$(grep -v deprecated "$T/check.log" | head -c 200 | tr '\t\n' '  ')"; prog done fail "The config has errors, the previous one is in use"
 	exit 1
 fi
-prog ok c.check "Check (sing-box check)" "no errors"
+prog ok c.check "Check (xray -test)" "no errors"
 
-if cmp -s "$T/config.json.new" "$CONF"; then
+if cmp -s "$T/config.new.json" "$CONF"; then
 	prog skip c.apply "Apply" "the config did not change — no restart needed"
 	prog done $([ $nbad -gt 0 ] && echo warn || echo ok) "The config did not change; subscriptions downloaded: %s, failed: %s" $nok $nbad
 	exit 0
 fi
-cp "$T/config.json.new" "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+cp "$T/config.new.json" "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
 log "config updated: $built"
 
 [ "$OPT" = "--no-restart" ] || [ "$OPT" = --offline ] && exit 0
 if /etc/init.d/rf5g enabled; then
-	prog run c.apply "Apply" "restarting sing-box…"
+	prog run c.apply "Apply" "restarting xray…"
 	/etc/init.d/rf5g restart
-	prog ok c.apply "Apply" "sing-box restarted"
+	prog ok c.apply "Apply" "xray restarted"
 else
 	prog skip c.apply "Apply" "the rf5g service is disabled — the config is saved"
 fi

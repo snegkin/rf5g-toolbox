@@ -3,7 +3,7 @@
 **English** · [Русский](README.md)
 
 A toolbox for an OpenWrt router with an LTE/5G modem: VPN for the whole LAN from **Happ** subscriptions
-(Remnawave panels) via sing-box — including under mobile operator **whitelists** — plus modem tools:
+(Remnawave panels) via xray — including under mobile operator **whitelists** — plus modem tools:
 neighbour cell search that checks what is reachable and measures speed, locking onto a chosen cell,
 a SIM guard and restart of a hung modem, and a modem log. Everything is managed from the LuCI page
 “Services → RF5G Toolbox” (English and Russian).
@@ -14,9 +14,11 @@ mobile internet is the only option, and the operator keeps switching whitelists 
 ## Features
 
 - **VPN for the LAN.** A subscription is downloaded in the Happ format (xray JSON) with the headers of the
-  device that already holds a slot in it (HWID) and converted into a sing-box config by a ucode script right
-  on the router. Groups: `auto` (urltest over all servers — under whitelists it switches to bypass servers
-  by itself), `whitelist`, `regular`, `direct`; pick a server manually in the zashboard panel on :9090.
+  device that already holds a slot in it (HWID). These are xray configs already, so the servers are taken as
+  they are and everything that works in Happ works here (current Reality, `finalmask` fragmentation); a ucode
+  script adds tproxy, server checks and groups around them. Groups: `auto` (the fastest of the servers that
+  answer — under whitelists it switches to bypass servers by itself), `whitelist`, `regular`, `direct`; any
+  server can be picked by hand, even one that fails the check — on the page or with `rf5g-select`.
 - **Subscriptions from the page**: add, edit (link, device headers), check, disable, delete; update
   schedule; under whitelists a subscription is downloaded through the already working tunnel. If it fails,
   the servers from the previous copy stay.
@@ -47,22 +49,24 @@ will probably work too but have not been tested. A side-by-side comparison (in R
 ## How it works
 
 ```
-LAN clients (br-lan) ──nft tproxy──► sing-box :7895 ──► urltest "auto" ──► VLESS servers of the subscriptions
-                                            │                               (whitelist bypass + foreign)
+LAN clients (br-lan) ──nft tproxy──► xray :7895 ──► leastPing "auto" ──► servers of the subscriptions (as in Happ)
+                                        │                                 (whitelist bypass + foreign)
 the router itself (cron, packages, NTP) ────┘ direct;  socks 127.0.0.1:7896 — subscriptions and checks via the tunnel
+                                            xray API 127.0.0.1:10085, metrics (server latency) :11111
 ```
 
 Packages (the repository directory is an OpenWrt feed):
 
 | Package | Contents |
 |---|---|
-| `rf5g-toolbox` | service `/etc/init.d/rf5g` (sing-box under procd + nft table `inet rf5g`), `rf5g-update` (subscriptions → config), converter `/usr/share/rf5g/convert.uc`, modem scripts, hotplug, settings `/etc/config/rf5g`, data `/etc/rf5g/` (subscriptions `subs.d/*.conf`, cache, `config.json`) |
+| `rf5g-toolbox` | service `/etc/init.d/rf5g` (xray under procd + nft table `inet rf5g`), `rf5g-update` (subscriptions → config), converter `/usr/share/rf5g/convert.uc`, modem scripts, hotplug, settings `/etc/config/rf5g`, data `/etc/rf5g/` (subscriptions `subs.d/*.conf`, cache, `config.json`) |
 | `luci-app-rf5g-toolbox` | the page “Services → RF5G Toolbox”, rpcd plugin `luci.rf5g`, ACL and menu; the logic lives in the same scripts, the plugin only validates arguments and runs them |
 | `luci-i18n-rf5g-toolbox-ru` | Russian translation of the page and progress |
 
 | Command | What it does |
 |---|---|
-| `rf5g-update [--test NAME] [--offline]` | cron: download subscriptions (directly, otherwise via the own tunnel) → cache → config → `sing-box check` → restart if the config changed |
+| `rf5g-update [--test NAME] [--offline]` | cron: download subscriptions (directly, otherwise via the own tunnel) → cache → config → `xray -test` → restart if the config changed |
+| `rf5g-select [list \| TARGET]` | where the LAN traffic goes: `auto`, `whitelist`, `regular`, `direct` or a server tag (`wl/…`, `rg/…`) — on the fly through the xray API, the choice is kept in `/etc/config/rf5g`; without an argument — what is selected, `list` — servers and latency |
 | `cell-scan` | neighbour cells; `test [--speed]` — check the current cell; `scan [--speed] [N] [PCI:EARFCN…]`, `scan-freq` — search; `lock`/`lock-freq`/`unlock`; `pref` — preferred cell (cron). Data — `/root/cell-scan.tsv`, log — `/root/cell-scan.log` |
 | `sim-guard` | cron every 2 min: modem hung for 3 min → restart (USB power and `AT+CFUN=1,1` alternately, at most once per 10 min and 5 times per boot); empty eSIM → back to the physical SIM. `reset`, `status` |
 | `lte-watchdog` | only without luci-app-5gmodem: no connection or speed < 50 KB/s → modem reset; tunnel down → restart rf5g; no help → reboot (at most once an hour) |
@@ -111,7 +115,7 @@ From a computer over SSH, directory `tools/` (menus and messages in Russian):
 - `setup.sh` — whiptail menu: router address and summary (firmware, modem, operator, APN, subscriptions),
   choosing and checking subscriptions, modem APN by operator, Wi-Fi, modem log, modem mode;
 - `build.sh /path/to/SDK` — build the packages into `private/pkg/rf5g/`;
-- `install.sh [--lte[=APN]] [--pkg=private/pkg/rf5g] root@<router> private/<name>.conf …` — installs sing-box and dependencies, copies
+- `install.sh [--lte[=APN]] [--pkg=private/pkg/rf5g] root@<router> private/<name>.conf …` — installs xray and dependencies, copies
   the package files (with `--pkg` — installs the built packages), subscriptions, cron jobs, enables the service; `--lte` also sets up the modem (APN,
   default route; with luci-app-5gmodem — on its interface); installs luci-app-5gmodem if missing (`--no-5gmodem` — don't);
 - `wifi-join.sh root@<router> "SSID"` — Wi-Fi client (under whitelists packages and subscriptions cannot be downloaded via LTE);
@@ -125,7 +129,7 @@ tools/fetch_sub.sh private/<name>.conf /tmp/sub.json && python3 -I tools/inspect
 tools/install.sh --lte root@<router> private/burger.conf private/panther.conf
 ```
 
-Logs on the router: `logread -e rf5g -e sing-box -e cell-scan -e sim-guard`.
+Logs on the router: `logread -e rf5g -e xray -e cell-scan -e sim-guard`.
 
 ## Translations
 

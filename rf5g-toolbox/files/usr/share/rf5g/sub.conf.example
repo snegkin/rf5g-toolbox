@@ -8,5 +8,5 @@ DEV_OS='Android'
 VER_OS='13'
 MODEL='XXXXXXXXX'
 LOCALE='ru'
-# Префикс имён серверов в панели sing-box, чтобы различать подписки (B, P, ...)
+# Префикс имён серверов (страница LuCI, rf5g-select), чтобы различать подписки (B, P, ...)
 PREFIX='X'

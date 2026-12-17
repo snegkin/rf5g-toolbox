@@ -10,8 +10,9 @@ import { readfile, writefile, mkdir, stat, popen, lsdir } from 'fs';
 import { cursor } from 'uci';
 
 const JOBS = '/tmp/rf5g-ui';
-const API = 'http://127.0.0.1:9090';
-const GROUPS = [ 'auto', 'whitelist', 'regular', 'direct' ];
+// xray: серверы и группы — из готового конфига, задержки — метрики xray (burstObservatory), выбор — rf5g-select
+const XCONF = '/etc/rf5g/config.json';
+const METRICS = 'http://127.0.0.1:11111/debug/vars';
 const JOB_CMDS = {
 	test: '/usr/bin/cell-scan test',
 	test_speed: '/usr/bin/cell-scan test --speed',
@@ -105,9 +106,27 @@ function alive(pidfile) {
 	return match(pid, /^[0-9]+$/) && stat(`/proc/${pid}`) != null;
 }
 
-function api(path) {
-	let r = sh(`curl -s -m 3 ${API}${path} 2>/dev/null`);
-	try { return json(r); } catch (e) { return null; }
+// серверы и группы из конфига; задержки — проверка xray (null — метрики не отвечают, xray не работает)
+function vpn_state() {
+	let c; try { c = json(readfile(XCONF) ?? '{}'); } catch (e) { c = {}; }
+	let obs = null;
+	try { obs = json(sh(`wget -q -T 3 -O- ${METRICS} 2>/dev/null`))?.observatory ?? {}; } catch (e) {}
+	let servers = [], groups = [], picks = {};
+	for (let o in (c.outbounds ?? []))
+		if (match(o.tag ?? '', /^(wl|rg)\//)) {
+			let s = obs?.[o.tag];
+			push(servers, { tag: o.tag, alive: !!s?.alive, delay: s?.alive ? s.delay : null });
+		}
+	// сервер группы сейчас — как выбирает leastPing: самый быстрый из живых, иначе запасной (первый)
+	for (let b in (c.routing?.balancers ?? [])) {
+		push(groups, b.tag);
+		let best = null;
+		for (let s in servers)
+			if (s.alive && length(filter(b.selector, p => index(s.tag, p) == 0)) && (!best || s.delay < best.delay))
+				best = s;
+		picks[b.tag] = best?.tag ?? b.fallbackTag;
+	}
+	return { servers, groups, picks, api: obs != null };
 }
 
 // модем по ModemManager: «ключ: значение» из mmcli -K
@@ -167,8 +186,7 @@ const methods = {
 	// быстрое: VPN, группа, модем, перебор (без AT-команд)
 	status: {
 		call: function() {
-			let sel = api('/proxies/select'), auto = api('/proxies/auto');
-			let wl = api('/proxies/whitelist'), rg = api('/proxies/regular');
+			let x = vpn_state();
 			let subs = [];
 			for (let f in (lsdir('/etc/rf5g/subs.d') ?? []))
 				if (match(f, /\.conf$/)) {
@@ -180,9 +198,11 @@ const methods = {
 			return {
 				vpn: {
 					running: trim(sh('/etc/init.d/rf5g running >/dev/null 2>&1 && echo yes')) == 'yes',
-					api: sel != null,
-					select: sel?.now, auto: auto?.now, whitelist: wl?.now, regular: rg?.now,
-					groups: sel?.all ?? GROUPS,
+					api: x.api,
+					select: (() => { let c = cursor(); c.load('rf5g'); return c.get('rf5g', 'vpn', 'select') ?? 'auto'; })(),
+					picks: x.picks,
+					groups: [ ...x.groups, 'direct' ],
+					servers: x.servers,
 					config_mtime: conf ? conf.mtime : null,
 					subs
 				},
@@ -240,13 +260,18 @@ const methods = {
 		}
 	},
 
+	// группа (auto, whitelist, regular), direct или тег сервера — через rf5g-select (на лету и в конфиг)
 	select: {
 		args: { group: 'auto' },
 		call: function(req) {
 			let g = req.args?.group;
-			if (!(g in GROUPS)) return err('Bad group');
-			let code = trim(sh(`curl -s -m 5 -o /dev/null -w '%{http_code}' -X PUT -d '{"name":"${g}"}' ${API}/proxies/select`));
-			return { ok: code == '204', code };
+			let x = vpn_state();
+			if (type(g) != 'string' || !(g == 'direct' || g in x.groups || length(filter(x.servers, s => s.tag == g))))
+				return err('Bad group');
+			if (match(g, /['\\\n]/)) return err('Bad group');
+			let out = trim(sh(`/usr/bin/rf5g-select '${g}' 2>&1; echo "rc=$?"`));
+			let ok = match(out, /rc=0$/) != null;
+			return { ok, code: ok ? null : replace(out, /\s*rc=[0-9]+$/, '') };
 		}
 	},
 

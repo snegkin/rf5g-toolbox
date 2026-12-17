@@ -1,0 +1,78 @@
+#!/bin/sh
+# Куда идёт трафик LAN: группа серверов, direct или один сервер (xray, без перезапуска).
+#   rf5g-select                — что выбрано и какой сервер сейчас у каждой группы
+#   rf5g-select list           — серверы: тег<TAB>жив (1/0)<TAB>задержка, мс (проверка xray раз в минуту)
+#   rf5g-select <цель>         — auto | whitelist | regular | direct | тег сервера («wl/…», «rg/…»)
+# Выбор хранится в /etc/config/rf5g (vpn.select): его берёт сборка конфига (rf5g-update), и он же
+# правится в готовом /etc/rf5g/config.json — переживает перезапуск. В работающем xray правило main
+# меняется через API: новое добавляется, затем старое удаляется (трафик не уходит мимо).
+
+CONF=/etc/rf5g/config.json
+API=127.0.0.1:10085
+METRICS=http://127.0.0.1:11111/debug/vars
+T=/tmp/rf5g
+mkdir -p "$T"
+
+die() { echo "rf5g-select: $*" >&2; exit 1; }
+running() { pidof xray >/dev/null && xray api lsrules --server=$API >/dev/null 2>&1; }
+
+# группы и теги серверов из конфига
+targets() {
+	ucode -e '
+		import { readfile } from "fs";
+		let c = json(readfile(ARGV[0]) ?? "{}");
+		for (let b in (c.routing?.balancers ?? [])) print("group\t", b.tag, "\n");
+		for (let o in (c.outbounds ?? [])) if (match(o.tag ?? "", /^(wl|rg)\//)) print("server\t", o.tag, "\n");
+	' -- "$CONF"
+}
+
+# правило main для цели $1 (группа — balancerTag, иначе outboundTag); $2 — ruleTag
+rule() {
+	ucode -e '
+		let t = ARGV[0], groups = split(ARGV[2], " ");
+		let r = { ruleTag: ARGV[1], inboundTag: [ "tproxy-in", "socks-in" ] };
+		if (t in groups) r.balancerTag = t; else r.outboundTag = t;
+		print(r);
+	' -- "$1" "$2" "$(targets | sed -n 's/^group\t//p' | tr '\n' ' ')"
+}
+
+case "$1" in
+"")
+	echo "выбрано: $(uci -q get rf5g.vpn.select || echo auto)"
+	running || { echo "xray не отвечает"; exit 1; }
+	for g in $(targets | sed -n 's/^group\t//p'); do
+		echo "$g → $(xray api bi --server=$API "$g" 2>/dev/null | sed -n '/Selects:/{n;s/^ *[0-9]* *//p;q}')"
+	done
+	;;
+list)
+	wget -qO- "$METRICS" 2>/dev/null | ucode -e '
+		let v = json(fs.stdin.read("all") ?? "{}").observatory ?? {};
+		for (let t, s in v) print(t, "\t", s.alive ? 1 : 0, "\t", s.alive ? s.delay : "", "\n");
+	' -l fs
+	;;
+*)
+	t=$1
+	[ -s "$CONF" ] || die "нет конфига $CONF"
+	[ "$t" = direct ] || targets | cut -f2- | grep -Fxq -- "$t" || die "нет такой группы или сервера: $t"
+	uci -q get rf5g.vpn >/dev/null || uci set rf5g.vpn=vpn
+	uci set rf5g.vpn.select="$t" && uci commit rf5g
+	# готовый конфиг — тот же выбор (для перезапуска без пересборки)
+	ucode -e '
+		import { readfile, writefile, rename } from "fs";
+		let c = json(readfile(ARGV[0]));
+		let r = json(ARGV[1]); r.ruleTag = "main";
+		c.routing.rules = map(c.routing.rules, x => match(x.ruleTag ?? "", /^main/) ? r : x);
+		writefile(ARGV[0] + ".tmp", sprintf("%.J\n", c)) && rename(ARGV[0] + ".tmp", ARGV[0]);
+	' -- "$CONF" "$(rule "$t" main)" || die "не смог записать $CONF"
+	if running; then
+		old=$(xray api lsrules --server=$API 2>/dev/null | jsonfilter -e '@.rules[*].ruleTag' | grep '^main')
+		new=main-$(date +%s)
+		echo "{\"routing\":{\"rules\":[$(rule "$t" "$new")]}}" > "$T/select.json"
+		xray api adrules --server=$API -append "$T/select.json" >/dev/null || die "xray не принял правило"
+		[ -z "$old" ] || xray api rmrules --server=$API $old >/dev/null
+		rm -f "$T/select.json"
+	fi
+	logger -t rf5g "select: $t"
+	echo "выбрано: $t"
+	;;
+esac
