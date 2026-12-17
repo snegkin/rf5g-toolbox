@@ -4,12 +4,12 @@
 #   wifi-join SSID [ключ|-]   ключ «-» — прочитать из stdin (не светится в ps); без ключа — открытая сеть
 #   wifi-join -l              сети вокруг
 #   wifi-join -L              то же для программ: «радио<TAB>сигнал<TAB>шифрование<TAB>SSID», по SSID лучший сигнал
-#   wifi-join -d              выключить клиента и интерфейс wwan (настройки остаются), убрать правило доступа
+#   wifi-join -d              выключить клиента, интерфейс wwan и правило доступа (настройки остаются)
 #   wifi-join -r              удалить клиента (с ключом сети), интерфейс wwan и правило доступа
 #   wifi-join -a              только обновить правило доступа под текущую сеть Wi-Fi
 # После подключения — правило межсетевого экрана «Allow-admin-wifi-join»: из ЭТОЙ сети Wi-Fi (её подсеть,
 # напр. 192.168.1.0/24) открыты SSH 22, LuCI 80/443 и панель sing-box 9090. Через LTE (другие адреса)
-# правило ничего не открывает; -d и -r его убирают.
+# правило ничего не открывает; -d его выключает, -r удаляет.
 # Радио выбирается по лучшему сигналу. Если за 45 с адрес не получен — настройки откатываются
 # (иначе на некоторых драйверах точка доступа на том же радио так и останется выключенной).
 # Выполнение не прерывается обрывом SSH: при перезапуске Wi-Fi сессия через Wi-Fi роутера рвётся.
@@ -58,8 +58,15 @@ admin_rule() {
 	uci set firewall.wifi_join_admin.proto=tcp
 	uci set firewall.wifi_join_admin.dest_port='22 80 443 9090'
 	uci set firewall.wifi_join_admin.target=ACCEPT
+	uci -q delete firewall.wifi_join_admin.enabled   # после wifi-join -d
 	uci commit firewall; /etc/init.d/firewall reload >/dev/null 2>&1
 	say "доступ из $NETWORK/$PREFIX: ssh root@$_ip, LuCI http://$_ip, панель http://$_ip:9090/ui"
+}
+# выключить, не удаляя (wifi-join -d): ручное включение клиента и правила в LuCI вернёт доступ
+admin_rule_off() {
+	uci -q get firewall.wifi_join_admin >/dev/null || return 0
+	uci set firewall.wifi_join_admin.enabled=0; uci commit firewall; /etc/init.d/firewall reload >/dev/null 2>&1
+	say "правило доступа из сети Wi-Fi выключено"
 }
 admin_rule_del() {
 	uci -q get firewall.wifi_join_admin >/dev/null || return 0
@@ -82,7 +89,7 @@ case "$1" in
 		uci -q get network.wwan >/dev/null && uci set network.wwan.disabled=1
 		uci commit wireless; uci commit network
 		/etc/init.d/network reload; wifi reload
-		say "клиент Wi-Fi и интерфейс wwan выключены"; admin_rule_del; exit 0 ;;
+		say "клиент Wi-Fi и интерфейс wwan выключены"; admin_rule_off; exit 0 ;;
 	-r)
 		# удалить целиком: точку sta с ключом сети, интерфейс wwan и его место в зоне wan —
 		# следующий wifi-join создаёт всё заново
