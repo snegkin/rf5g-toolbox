@@ -137,3 +137,8 @@ tools/install.sh --lte root@<роутер> private/burger.conf private/panther.c
 - [docs/findings.md](docs/findings.md) — грабли и проверенные тупики (HWID, белые списки, отвалы модемов, MBIM/QMI).
 
 Подписки, HWID и ключи хранятся только в `private/` (не в git).
+
+## Лицензия
+
+[MIT](LICENSE). Проект сделан для себя: ПО поставляется «как есть», без гарантий и обязательств
+поддержки — используйте на свой риск.

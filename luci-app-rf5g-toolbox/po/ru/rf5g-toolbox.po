@@ -1456,3 +1456,6 @@ msgstr "Обновлено до %s — обновите страницу"
 
 msgid "The update was not installed"
 msgstr "Обновление не установилось"
+
+msgid "Actions"
+msgstr "Действия"

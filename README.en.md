@@ -140,3 +140,8 @@ Source strings are English: `_('…')` on the page, `err('…')` in rpcd, progre
 - [docs/findings.md](docs/findings.md) — pitfalls and dead ends (HWID, whitelists, modem drop-outs, MBIM/QMI).
 
 Subscriptions, HWIDs and keys are kept only in `private/` (not in git).
+
+## License
+
+[MIT](LICENSE). This is a personal project: the software is provided "as is", without warranty or any
+support obligations — use at your own risk.

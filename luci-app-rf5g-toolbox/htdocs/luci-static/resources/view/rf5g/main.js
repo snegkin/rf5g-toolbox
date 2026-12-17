@@ -760,11 +760,14 @@ return view.extend({
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('Status')),
 				this.statusBox,
-				E('div', { 'class': 'cbi-page-actions', 'style': 'text-align:left' },
-					JOB_BUTTONS.map(n => E('button', {
-						'class': 'cbi-button cbi-button-action', 'style': 'margin:0 .5em .5em 0',
-						'title': JOB_HINT[n], 'click': ui.createHandlerFn(this, 'runJob', n)
-					}, JOBS[n]))),
+				// действия: кнопка слева, рядом — что она делает (сетка: кнопки одной ширины)
+				E('h4', {}, _('Actions')),
+				E('div', { 'style': 'display:grid;grid-template-columns:auto 1fr;gap:.5em 1em;align-items:center;margin-bottom:.5em' },
+					JOB_BUTTONS.flatMap(n => [
+						E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'width:100%;white-space:nowrap',
+							'click': ui.createHandlerFn(this, 'runJob', n) }, JOBS[n]),
+						E('span', { 'style': 'opacity:.8' }, JOB_HINT[n])
+					])),
 				this.jobOut
 			]),
 			E('div', { 'class': 'cbi-section' }, [

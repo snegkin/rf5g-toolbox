@@ -85,6 +85,10 @@ msgstr ""
 msgid "AT+CFUN=1,1, ModemManager in %s s…"
 msgstr ""
 
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:764
+msgid "Actions"
+msgstr ""
+
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:414
 msgid "Add subscription"
 msgstr ""
@@ -145,7 +149,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:777 rf5g-toolbox/files/usr/bin/cell-scan:497
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:780 rf5g-toolbox/files/usr/bin/cell-scan:497
 msgid "Cell"
 msgstr ""
 
@@ -349,7 +353,7 @@ msgstr ""
 msgid "Last update"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:787
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:790
 msgid "List:"
 msgstr ""
 
@@ -361,7 +365,7 @@ msgstr ""
 msgid "Log"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:786
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:789
 msgid "Looking for:"
 msgstr ""
 
@@ -381,7 +385,7 @@ msgstr ""
 msgid "Mode"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:333 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:786
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:333 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:789
 msgid "Mode:"
 msgstr ""
 
@@ -429,7 +433,7 @@ msgstr ""
 msgid "Name: lowercase latin letters, digits, _ and -, up to 32 characters"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:578 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:781
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:578 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:784
 msgid "Neighbour cell search"
 msgstr ""
 
@@ -533,7 +537,7 @@ msgstr ""
 msgid "Prefix: latin letters, digits, _ and -, up to 20 characters"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:794
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:797
 msgid "RF5G Toolbox update"
 msgstr ""
 
@@ -577,7 +581,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:790
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:793
 msgid "Results"
 msgstr ""
 
@@ -721,7 +725,7 @@ msgstr ""
 msgid "Subscription link must be http(s)://…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:289 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:771 rf5g-toolbox/files/usr/bin/rf5g-update:97
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:289 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:774 rf5g-toolbox/files/usr/bin/rf5g-update:97
 msgid "Subscriptions"
 msgstr ""
 
@@ -761,7 +765,7 @@ msgstr ""
 msgid "The modem is not on a cell now."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:783
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:786
 msgid "The modem locks onto neighbour cells one by one. The “no restrictions” test checks sites from the whitelist and outside it on each cell (1.5–3 minutes per cell). “Maximum speed” does the same plus download and upload measurements, directly and through the tunnel (2.5–4 minutes per cell). The connection drops meanwhile; the lock is removed at the end."
 msgstr ""
 
@@ -801,7 +805,7 @@ msgstr ""
 msgid "Under whitelists the subscription site may be blocked directly — then it is downloaded through an already working bypass server (slow, hence the longer timeout). If it fails, the servers from the previous copy stay."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:773
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:776
 msgid "Update"
 msgstr ""
 
@@ -861,7 +865,7 @@ msgstr ""
 msgid "answered with an error"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:786
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:789
 msgid "at most"
 msgstr ""
 
@@ -885,7 +889,7 @@ msgstr ""
 msgid "cells"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:786
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:789
 msgid "cells."
 msgstr ""
 
