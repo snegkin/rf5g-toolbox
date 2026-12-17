@@ -5,30 +5,42 @@
 # повторный запуск с --attach подхватит идущий перебор.
 #   tools/cell-scan.sh [-r root@host] [scan [--speed] [N [PCI:EARFCN…]] | scan-freq [--speed] [EARFCN…]]
 #   tools/cell-scan.sh [-r root@host] --attach      — дождаться идущего перебора и забрать отчёт
-#   tools/cell-scan.sh [-r root@host] --report      — отчёт по всем прогонам из /root/cell-scan.tsv
+#   tools/cell-scan.sh [-r root@host] --report [PLMN…] — отчёт по прогонам из /root/cell-scan.tsv,
+#                                                     без PLMN — по каждому оператору свой файл
 # По умолчанию: scan (до 12 соседних сот). Роутер — root@192.168.10.1 (как в setup.sh) или ROUTER из окружения.
 set -e
 cd "$(dirname "$0")/.."
 R=${ROUTER:-root@192.168.10.1}
 [ "$1" = -r ] && { R=$2; shift 2; }
-SSH="ssh -o ConnectTimeout=8 -o ServerAliveInterval=15 $R"
+SSH="ssh -o ConnectTimeout=8 -o ServerAliveInterval=15 $SSH_OPTS $R"  # SSH_OPTS — например -o HostKeyAlias=…
 OUT=private/cell-scan
 mkdir -p "$OUT"
 
-report() {  # $1 — с какой строки прогона (время RUN) или пусто — все
-	local tsv md op
+opfile() { case $1 in 25001) echo mts ;; 25002) echo megafon ;; 25099) echo beeline ;;
+	25020) echo t2-rostelecom ;; 25011) echo yota ;; *) echo "${1:-cells}" ;; esac; }
+
+report() {  # $1 — прогон (время RUN) или пусто — все; $2… — PLMN или пусто — по файлу на каждый
+	local tsv run=$1 p
+	shift
 	tsv=$(mktemp)
 	$SSH 'cat /root/cell-scan.tsv' > "$tsv" || { echo "на роутере нет /root/cell-scan.tsv"; return 1; }
-	op=$(awk -F'\t' -v run="$1" 'NR > 1 && (run == "" || $1 == run) { print $5; exit }' "$tsv")
-	md="$OUT/$(date +%F_%H%M)_${op:-cells}.md"
-	awk -F'\t' -v run="$1" '
+	[ $# -gt 0 ] || set -- $(awk -F'\t' -v run="$run" 'NR > 1 && (run == "" || $1 == run) && !s[$5]++ { print $5 }' "$tsv")
+	for p; do report_one "$tsv" "$run" "$p"; done
+	rm -f "$tsv"
+}
+
+report_one() {  # $1 — tsv, $2 — прогон или пусто, $3 — PLMN
+	local tsv=$1 md
+	md="$OUT/$(date +%F_%H%M)_$(opfile "$3").md"
+	awk -F'\t' -v run="$2" -v plmn="$3" '
 		function op(p) { return p == "25001" ? "МТС" : p == "25002" ? "МегаФон" : p == "25099" ? "Билайн" : \
-			p == "25020" ? "Т2" : p == "25000" ? "Ростелеком (25000)" : p == "25011" ? "Yota" : p }
+			p == "25020" ? "Т2 / Ростелеком" : p == "25000" ? "Ростелеком (25000)" : p == "25011" ? "Yota" : p }
 		function verdict(v) { return v == "ОТКРЫТО" ? "**открыто**" : v == "БЕЛЫЙ_СПИСОК" ? "белый список" : \
 			v == "НЕТ_ИНТЕРНЕТА" ? "нет интернета" : v }
 		function sp(v) { return v == "" || v == "-" ? "—" : v + 0 == 0 ? "✕" : v }
 		NR == 1 { next }
 		run != "" && $1 != run { next }
+		plmn != "" && $5 != plmn { next }
 		$1 != cur {
 			cur = $1
 			speed = $21 == "speed"
@@ -61,12 +73,12 @@ report() {  # $1 — с какой строки прогона (время RUN) 
 		echo "яндекса (ya); через туннель — если он поднялся. ✕ — не получилось, — — не мерили."
 		cat "$md.body"
 	} > "$md"
-	rm -f "$md.body" "$tsv"
+	rm -f "$md.body"
 	echo "отчёт: $md"
 }
 
 case "$1" in
-	--report) report ""; exit ;;
+	--report) shift; report "" "$@"; exit ;;
 	--attach) attach=1 ;;
 	scan-freq) ;;
 	scan|'') set -- scan "${@:2}" ;;
