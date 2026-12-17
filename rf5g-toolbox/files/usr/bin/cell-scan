@@ -9,10 +9,10 @@
 #   cell-scan test --speed       — то же и замер скорости (скачивание и отдача, напрямую и через туннель)
 #   cell-scan scan [--speed] [N [PCI:EARFCN…]] — перебрать до N сот (по умолчанию 12) или заданные;
 #                                  --speed — на каждой соте ещё и замер скорости; лог /root/cell-scan.log
-#   cell-scan scan-freq [--speed] [EARFCN…] — перебрать частоты (без PCI): все известные или заданные (только X20)
+#   cell-scan scan-freq [--speed] [EARFCN…] — перебрать частоты (без PCI): все известные или заданные (X55 — все известные соты частоты)
 #                                  (в фоне: cell-scan scan > /tmp/cell-scan.out 2>&1 &  — nohup в OpenWrt нет)
 #   cell-scan lock PCI EARFCN    — зафиксировать соту вручную (остаётся до unlock)
-#   cell-scan lock-freq EARFCN   — зафиксировать частоту вручную (только X20)
+#   cell-scan lock-freq EARFCN   — зафиксировать частоту вручную (X55 — все известные соты частоты, до 8)
 #   cell-scan unlock             — снять фиксацию
 #   cell-scan pref               — предпочтительная сота (cron раз в 2 мин, настройки в /etc/config/rf5g)
 #   cell-scan pref-status        — её состояние
@@ -38,6 +38,7 @@
 ACT=/tmp/cell-scan.active
 MARK=/etc/cell-scan.locked
 LOG=/root/cell-scan.log
+SEEN=/tmp/cell-scan.seen  # соседи, когда-либо увиденные с загрузки: «PCI EARFCN RSRP»
 TSV=/root/cell-scan.tsv   # для отчёта (tools/cell-scan.sh): прогон, цель, удержалась, сота, вердикт, ссылка
 EFS=/nv/item_files/modem/lte/rrc/csp/pci_lock
 EFS_F=/nv/item_files/modem/lte/rrc/csp/earfcn_lock
@@ -122,15 +123,36 @@ band_of() {
 # (X20 AT^SLBAND, X55 AT^BAND_PREF); прежний список — в /etc/cell-scan.bands, при снятии возвращается.
 BANDS_SH=/usr/share/5gmodem/bands.sh
 BANDS_SAVE=/etc/cell-scan.bands
-band_lock() {  # $1 EARFCN
+# bands.sh сразу после перезапуска модема отвечает «Port not found» — до 3 попыток
+bands() { for i in 1 2 3; do $BANDS_SH "$@" 2>/dev/null && return 0; sleep 5; done; return 1; }
+band_lock() {  # $1 EARFCN, $2 — фиксация до этой (пусто — модем не был зафиксирован)
 	[ -x $BANDS_SH ] || return 0
 	b=$(band_of $1); [ -n "$b" ] || return 0
-	[ -s $BANDS_SAVE ] || { cur=$($BANDS_SH getbands 2>/dev/null); case "$cur" in *[0-9]*) echo "$cur" > $BANDS_SAVE; sync ;; *) return 0 ;; esac; }
-	$BANDS_SH setbands "$b" >/dev/null 2>&1 && { log "диапазоны: только B$b (было: $(cat $BANDS_SAVE))"; prog ok "${PP}bands" "Bands" "only B%s" "$b"; }
+	# исходные диапазоны запоминаем только при первой фиксации: при переходе с соты на соту (перебор)
+	# текущие — уже урезанные (17.12.2026: «было: 7», и в конце модему вернули один B7)
+	if [ ! -s $BANDS_SAVE ] && [ -z "$2" ]; then
+		cur=$(bands getbands); case "$cur" in *[0-9]*) echo "$cur" > $BANDS_SAVE; sync ;; esac
+	fi
+	bands setbands "$b" >/dev/null && { log "диапазоны: только B$b (было: $(cat $BANDS_SAVE 2>/dev/null || echo все))"; prog ok "${PP}bands" "Bands" "only B%s" "$b"; }
 }
 band_unlock() {
-	[ -s $BANDS_SAVE ] && [ -x $BANDS_SH ] || return 0
-	$BANDS_SH setbands "$(cat $BANDS_SAVE)" >/dev/null 2>&1 && { log "диапазоны возвращены: $(cat $BANDS_SAVE)"; prog ok "${PP}bands" "Bands" "restored: %s" "$(cat $BANDS_SAVE)"; rm -f $BANDS_SAVE; sync; }
+	[ -x $BANDS_SH ] || return 0
+	# сохранённый список мог остаться от другого модема (17.12.2026: список DW5821e с B43 на X55 не
+	# применялся, и модем оставался на одном диапазоне) — берём из него только то, что модем умеет;
+	# списка нет или не применился — все диапазоны
+	want=""
+	if [ -s $BANDS_SAVE ]; then
+		sup=" $(bands getsupportedbands) "
+		want=$(for b in $(cat $BANDS_SAVE); do case "$sup" in *" $b "*) printf '%s ' $b ;; esac; done)
+	fi
+	if [ -n "$want" ] && bands setbands "${want% }" >/dev/null; then
+		log "диапазоны возвращены: $want"; prog ok "${PP}bands" "Bands" "restored: %s" "${want% }"
+	elif all=$(bands getsupportedbands) && [ -n "$all" ] && bands setbands "$all" >/dev/null; then
+		log "диапазоны: включены все"; prog ok "${PP}bands" "Bands" "restored: all"
+	else
+		log "диапазоны не вернулись (сохранённые: $(cat $BANDS_SAVE 2>/dev/null))"; prog warn "${PP}bands" "Bands" "not restored"; return 1
+	fi
+	rm -f $BANDS_SAVE; sync
 }
 
 hex2() { printf '%02x,%02x' $(($1 & 255)) $((($1 >> 8) & 255)); }
@@ -147,14 +169,21 @@ do_lock() {  # $1 PCI или «-» (только частота), $2 EARFCN, $3 
 		# на 199/3400, с обоими — держится)
 		x20:*) at_ok "AT^EFS=\"$EFS_F\",2,\"$(hex2 $2)\"" || { say "модем отказал: earfcn_lock"; return 1; }
 		       c="AT^EFS=\"$EFS\",4,\"$(hex2 $2),$(hex2 $1)\"" ;;
-		x55:-) say "X55: фиксации частоты без PCI нет"; return 1 ;;
+		# X55 частоту без PCI не фиксирует (только пары PCI,EARFCN, до 8) — фиксируем все известные соты
+		# этой частоты: соседи, обслуживающая, прошлые прогоны из TSV
+		x55:-) l=$(pcis_on $2)
+		       [ -n "$l" ] || { say "X55: соты на EARFCN $2 не известны — сначала увидеть их в соседях"
+		                        prog fail "${PP}lock" "Cell lock" "no known cells on EARFCN %s" "$2"; return 1; }
+		       c="AT^LTE_LOCK=$(for p in $l; do printf '%s,%s,' $p $2; done | sed 's/,$//')"
+		       log "X55: частота $2 = соты $(echo $l)" ;;
 		x55:*) c="AT^LTE_LOCK=$1,$2" ;;
 		*) say "модем не опознан: не знаю, как фиксировать соту"; return 1 ;;
 	esac
+	was=$(cat $MARK 2>/dev/null)   # фиксация до этой — для запоминания исходных диапазонов
 	at_ok "$c" || { say "модем отказал: $c"; prog fail "${PP}lock" "Cell lock" "the modem refused"; return 1; }
 	echo "${3:-manual} $1 $2" > $MARK; sync   # без sync после выключения питания файл пустой
 	prog ok "${PP}lock" "Cell lock" "written to the modem (%s)" "$(family)"
-	band_lock $2
+	band_lock $2 "$was"
 	log "lock PCI $1 EARFCN $2 ($(family))"
 	prog run "${PP}restart" "Modem restart" "cutting USB power…"
 	restart_modem "cell-scan lock $1 $2" && prog ok "${PP}restart" "Modem restart" "done" ||
@@ -170,7 +199,8 @@ do_unlock() {
 		*) false ;;
 	esac || { say "модем не ответил на снятие фиксации"; log "unlock failed"; prog fail "${PP}unlock" "Cell lock" "the modem did not respond"; return 1; }
 	prog ok "${PP}unlock" "Cell lock" "removed"
-	band_unlock
+	# диапазоны — только если их урезали мы (иначе не трогать настройку диапазонов в 5gmodem)
+	{ [ -s $BANDS_SAVE ] || [ -s $MARK ]; } && band_unlock
 	rm -f $MARK; sync
 	log unlock
 	prog run "${PP}restart" "Modem restart" "cutting USB power…"
@@ -215,7 +245,9 @@ cells_url() {
 neighbours() {
 	at 'AT+VZWRSRP?' | sed 's/^+VZWRSRP: *//' | tr ',' '\n' | tr -d '" ' | grep -v '^OK$' | grep . |
 		awk '{ v[NR % 3] = $0 } NR % 3 == 0 && v[1] ~ /^[0-9]+$/ && v[0] ~ /^-[0-9]+$/ { printf "%d %d %d %.1f\n", -v[0], v[1], v[2], v[0] / 10 }' |
-		sort -n | cut -d' ' -f2-
+		sort -n | cut -d' ' -f2- | tee -a $SEEN
+	# под фиксацией модем соседей не показывает — увиденные раньше нужны для lock-freq на X55
+	[ "$(wc -l < $SEEN)" -le 3000 ] || { tail -1000 $SEEN > $SEEN.new; mv $SEEN.new $SEEN; }
 }
 
 # сетевой интерфейс модема (wwan0) и его логический интерфейс netifd
@@ -229,8 +261,14 @@ wdev() {
 has_ip() { ip -4 addr show dev "$1" 2>/dev/null | grep -q 'inet '; }
 
 mm_modem() { mmcli -L 2>/dev/null | grep -q 'Modem/'; }
+# логический интерфейс модема: 5gmodem заводит по интерфейсу на каждый модем (modem, modem2…, uci modem_imei) —
+# берём интерфейс текущего модема по IMEI, иначе первый modemmanager (17.12.2026: после замены модема
+# переподнимался интерфейс прежнего, и X55 так и оставался disabled)
 iface() {
-	for i in $(uci show network | sed -n "s/^network\.\([^.]*\)\.proto='modemmanager'$/\1/p"); do echo $i; return; done
+	l=$(uci show network | sed -n "s/^network\.\([^.]*\)\.proto='modemmanager'$/\1/p")
+	imei=$(mmcli -m any -K 2>/dev/null | sed -n 's/^modem.generic.equipment-identifier *: *//p')
+	for i in $l; do [ -n "$imei" ] && [ "$(uci -q get network.$i.modem_imei)" = "$imei" ] && { echo $i; return; }; done
+	for i in $l; do echo $i; return; done
 }
 
 # ждать регистрацию и адрес на модеме; ModemManager не собрал модем за 90 с — перезапуск по питанию
@@ -240,7 +278,9 @@ wait_reg() {
 	while [ $t -lt $REG_WAIT ]; do
 		sleep 5; t=$((t + 5))
 		d=$(wdev)
-		case "$(serving)" in *REGISTERED*) has_ip "$d" && return 0; reg=$((reg + 5)) ;; esac
+		# пока ModemManager собирает модем, AT-порт не трогать: наш опрос мешает его пробе (17.12.2026:
+		# X55 не собирался 4 мин, пока cell-scan каждые 5 с спрашивал AT^DEBUG?)
+		mm_modem && case "$(serving)" in *REGISTERED*) has_ip "$d" && return 0; reg=$((reg + 5)) ;; esac
 		if [ $t -ge 90 ] && [ $pw = 0 ] && ! mm_modem; then
 			pw=1; log "ModemManager не собрал модем за 90 с — перезапуск по питанию"
 			restart_modem "cell-scan: модем не собран"
@@ -380,7 +420,7 @@ rec() {
 	v=$(echo "$3" | awk '{print $1}'); wl=$(echo "$3" | sed -n 's/.*wl=\([^ ]*\).*/\1/p')
 	ex=$(echo "$3" | sed -n 's/.*ex=\([^ ]*\).*/\1/p'); tun=$(echo "$3" | sed -n 's/.*tun=\([^ ]*\).*/\1/p')
 	det=$(echo "$3" | sed -n 's/.*\[ *\(.*\) *\].*/\1/p')
-	sp=; for k in down dsrc up tdown tup; do sp="$sp	$(echo "$3" | sed -n "s/.* $k=\([^ ]*\).*/\1/p")"; done
+	sp=; for col in down dsrc up tdown tup; do sp="$sp	$(echo "$3" | sed -n "s/.* $col=\([^ ]*\).*/\1/p")"; done
 	printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' \
 		"$RUN" "$FAM" "$1" "$2" "${10}" "${11}" "$4" "$5" "$6" "${12}" "$7" "$8" "$v" "$wl" "$ex" "$tun" "$det" \
 		"$(cells_url ${10} ${11} ${12})" "$(date '+%T')" "$MODE" "$TEST" "$sp" >> $TSV
@@ -398,6 +438,16 @@ cmd_show() {
 	neighbours | sed 's/^/  /'
 }
 
+# PCI на частоте $1 (не больше 8 — предел AT^LTE_LOCK у X55), сильные первыми: видимые сейчас и с загрузки;
+# если таких нет — из прошлых прогонов той же сети (соты с другого места тут бесполезны и вытеснили бы местные)
+pcis_on() {
+	l=$({ neighbours; serving | awk '{ print $1, $2, $4 }'; cat $SEEN 2>/dev/null; } | strongest "$1")
+	[ -n "$l" ] || { pl=$(serving | awk '{ print $7 }')
+		[ -s $TSV ] && l=$(awk -F'\t' -v pl="$pl" 'NR > 1 && $7 ~ /^[0-9]+$/ && (pl == "" || $5 == pl) { print $7, $8, ($11 == "" ? -140 : $11) }' $TSV | strongest "$1"); }
+	echo "$l"
+}
+strongest() { awk -v e="$1" '$2 == e && $1 ~ /^[0-9]+$/ { print $3, $1 }' | sort -rn | awk '!s[$2]++ { print $2 }' | head -8; }
+
 # частоты из соседей и обслуживающей соты: «- EARFCN RSRP», сильные первыми
 freqs() {
 	{ neighbours; serving | awk '{ print $1, $2, $4 }'; } |
@@ -409,7 +459,6 @@ cmd_scan() {
 	mode=$1; max=${2:-12}
 	active_scan && { say "перебор уже идёт (pid $(cat $ACT))"; exit 1; }
 	[ "$(family)" = unknown ] && { say "модем не опознан"; exit 1; }
-	[ $mode = freq ] && [ "$(family)" != x20 ] && { say "перебор частот — только X20 (DW5821e, DW5829e)"; exit 1; }
 	echo $$ > $ACT
 	trap 'say "прервано — снимаю фиксацию"; PP=fin.; prog sec "Interrupted — removing the cell lock"; do_unlock; rm -f $ACT; prog done fail "Search interrupted, cell lock removed"; exit 1' INT TERM
 	q=/tmp/cell-scan.queue; done_=/tmp/cell-scan.done
@@ -421,6 +470,8 @@ cmd_scan() {
 		shift 2; for c in "$@"; do echo "${c%:*} ${c#*:} ?"; done > $q
 	else
 		neighbours > $q
+		# под фиксацией модем соседей не показывает (X55 — вовсе) — соты, увиденные раньше
+		[ -s $q ] || [ ! -s $SEEN ] || awk '{ print -$3 * 10, $1, $2, $3 }' $SEEN | sort -n | awk '!s[$2" "$3]++ { print $2, $3, $4 }' > $q
 	fi
 	set -- $(serving)
 	RUN=$(date '+%F %T'); FAM=$(family); MODE=$mode
@@ -504,12 +555,16 @@ cmd_test() {
 # ожидание регистрации после перезапуска модема (кнопки страницы), до 180 с
 cmd_wait() {
 	prog sec "Modem"
-	t=0
+	t=0; reg=0
 	while [ $t -lt 180 ]; do
 		prog run reg "Registration" "waiting… %s s" $t
 		sleep 5; t=$((t + 5))
 		d=$(wdev)
-		case "$(serving)" in *REGISTERED*) has_ip "$d" || continue
+		mm_modem || continue   # AT-порт не трогать, пока ModemManager собирает модем (см. wait_reg)
+		case "$(serving)" in *REGISTERED*) has_ip "$d" || {
+				# в сети, но адреса нет 40 с — netifd сам не переподключил: поднять интерфейс модема
+				reg=$((reg + 5)); [ $reg -ge 40 ] && mm_modem && { reg=0; i=$(iface); [ -n "$i" ] && { log "нет адреса — ifup $i"; ifup "$i"; }; }
+				continue; }
 			set -- $(serving)
 			prog ok reg "Registration" "PCI %s / EARFCN %s / %s, RSRP %s dBm, address in %s s" "$1" "$2" "$3" "$4" $t
 			prog done ok "Modem is online: PCI %s / EARFCN %s / %s" "$1" "$2" "$3"
@@ -558,6 +613,8 @@ cmd_pref() {
 		do_lock $pci $e pref >/dev/null && echo $now > $PS/locked
 		return 0
 	fi
+	# ModemManager ещё собирает модем (перезапуск) — AT-порт не трогать, решать в следующий раз
+	mm_modem || return 0
 	# здоров — модем именно на выбранной соте и интернет есть; сота, где он стоит, — в $PS/seen (для страницы)
 	set -- $(serving)
 	echo "$(date +%H:%M) PCI ${1:-?} EARFCN ${2:-?} ${3:-} RSRP ${4:-?}" > $PS/seen

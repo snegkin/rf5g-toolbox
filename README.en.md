@@ -39,7 +39,7 @@ Operators — Rostelecom (T2 network, 25020) and MegaFon (25002), Russia.
 |---|---|---|---|---|---|---|---|
 | Dell DW5821e | Snapdragon X20 (LTE Cat 16) | 413c:81d7 | T77W968.F1.0.0.4.9.GC.012 | MBIM; QMI works but does not get along with luci-app-5gmodem | yes — EFS `pci_lock` + `earfcn_lock` | yes | main test modem |
 | Dell DW5829e-eSIM | Snapdragon X20 (LTE) | 413c:81e4 | T77W968.F2.0.0.0.5.GC.001 | MBIM | yes (same as DW5821e) | yes | 2 antennas, eSIM |
-| Dell DW5930e (Foxconn T99W175) | Snapdragon X55 (5G NR / LTE) | 05c6:90d5 | T99W175.F0.6.0.0.6.GC.004 | MBIM (`AT+USBSWITCH=90D5`) | `AT^LTE_LOCK` | no | firmware sometimes hangs (`Status.Failure`, ~0.1 Mbit/s) — a restart fixes it; RSSI in ModemManager is understated |
+| Dell DW5930e (Foxconn T99W175) | Snapdragon X55 (5G NR / LTE) | 05c6:90d5 | T99W175.F0.6.0.0.6.GC.004 | MBIM (`AT+USBSWITCH=90D5`) | `AT^LTE_LOCK` | yes — locks all known cells of the frequency (up to 8) | firmware sometimes hangs (`Status.Failure`, ~0.1 Mbit/s) — a restart fixes it; RSSI in ModemManager is understated |
 
 Other Snapdragon X20/X55 modems with the same AT commands (Foxconn T77W968/T99W175, Telit LN960, etc.)
 will probably work too but have not been tested. A side-by-side comparison (in Russian): [docs/modems.md](docs/modems.md).
@@ -63,7 +63,7 @@ Packages (the repository directory is an OpenWrt feed):
 | Command | What it does |
 |---|---|
 | `rf5g-update [--test NAME] [--offline]` | cron: download subscriptions (directly, otherwise via the own tunnel) → cache → config → `sing-box check` → restart if the config changed |
-| `cell-scan` | neighbour cells; `test [--speed]` — check the current cell; `scan [--speed] [N] [PCI:EARFCN…]`, `scan-freq` (X20 only) — search; `lock`/`lock-freq`/`unlock`; `pref` — preferred cell (cron). Data — `/root/cell-scan.tsv`, log — `/root/cell-scan.log` |
+| `cell-scan` | neighbour cells; `test [--speed]` — check the current cell; `scan [--speed] [N] [PCI:EARFCN…]`, `scan-freq` — search; `lock`/`lock-freq`/`unlock`; `pref` — preferred cell (cron). Data — `/root/cell-scan.tsv`, log — `/root/cell-scan.log` |
 | `sim-guard` | cron every 2 min: modem hung for 3 min → restart (USB power and `AT+CFUN=1,1` alternately, at most once per 10 min and 5 times per boot); empty eSIM → back to the physical SIM. `reset`, `status` |
 | `lte-watchdog` | only without luci-app-5gmodem: no connection or speed < 50 KB/s → modem reset; tunnel down → restart rf5g; no help → reboot (at most once an hour) |
 | `modem-log` | modem log `/root/modem.log` (survives reboots): `stats`, `show` |

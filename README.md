@@ -38,7 +38,7 @@
 |---|---|---|---|---|---|---|---|
 | Dell DW5821e | Snapdragon X20 (LTE Cat 16) | 413c:81d7 | T77W968.F1.0.0.4.9.GC.012 | MBIM; QMI работает, но не уживается с luci-app-5gmodem | да — EFS `pci_lock` + `earfcn_lock` | да | основной стенд |
 | Dell DW5829e-eSIM | Snapdragon X20 (LTE) | 413c:81e4 | T77W968.F2.0.0.0.5.GC.001 | MBIM | да (как у DW5821e) | да | 2 антенны, eSIM |
-| Dell DW5930e (Foxconn T99W175) | Snapdragon X55 (5G NR / LTE) | 05c6:90d5 | T99W175.F0.6.0.0.6.GC.004 | MBIM (`AT+USBSWITCH=90D5`) | `AT^LTE_LOCK` | нет | иногда зависает прошивка (`Status.Failure`, ~0,1 Мбит/с) — лечит перезапуск; RSSI в ModemManager занижен |
+| Dell DW5930e (Foxconn T99W175) | Snapdragon X55 (5G NR / LTE) | 05c6:90d5 | T99W175.F0.6.0.0.6.GC.004 | MBIM (`AT+USBSWITCH=90D5`) | `AT^LTE_LOCK` | да — фиксация всех известных сот частоты (до 8) | иногда зависает прошивка (`Status.Failure`, ~0,1 Мбит/с) — лечит перезапуск; RSSI в ModemManager занижен |
 
 Другие модемы на Snapdragon X20/X55 с теми же AT-командами (Foxconn T77W968/T99W175, Telit LN960 и т. п.)
 скорее всего тоже подойдут, но не проверялись. Сравнение модемов на одном месте — [docs/modems.md](docs/modems.md).
@@ -62,7 +62,7 @@ LAN-клиенты (br-lan) ──nft tproxy──► sing-box :7895 ──► u
 | Команда | Что делает |
 |---|---|
 | `rf5g-update [--test ИМЯ] [--offline]` | cron: скачать подписки (напрямую, не вышло — через свой туннель) → кэш → конфиг → `sing-box check` → перезапуск, если конфиг изменился |
-| `cell-scan` | соседние соты; `test [--speed]` — проверка текущей; `scan [--speed] [N] [PCI:EARFCN…]`, `scan-freq` (только X20) — перебор; `lock`/`lock-freq`/`unlock`; `pref` — предпочтительная сота (cron). Данные — `/root/cell-scan.tsv`, лог — `/root/cell-scan.log` |
+| `cell-scan` | соседние соты; `test [--speed]` — проверка текущей; `scan [--speed] [N] [PCI:EARFCN…]`, `scan-freq` — перебор; `lock`/`lock-freq`/`unlock`; `pref` — предпочтительная сота (cron). Данные — `/root/cell-scan.tsv`, лог — `/root/cell-scan.log` |
 | `sim-guard` | cron раз в 2 мин: модем завис 3 мин подряд → перезапуск (питание USB и `AT+CFUN=1,1` попеременно, не чаще раза в 10 мин, не больше 5 за загрузку); пустая eSIM → вернуть физическую SIM. `reset`, `status` |
 | `lte-watchdog` | только без luci-app-5gmodem: нет связи или скорость < 50 КБ/с → сброс модема; туннель лежит → перезапуск rf5g; не помогло → перезагрузка (не чаще раза в час) |
 | `modem-log` | журнал модема `/root/modem.log` (переживает перезагрузку): `stats`, `show` |

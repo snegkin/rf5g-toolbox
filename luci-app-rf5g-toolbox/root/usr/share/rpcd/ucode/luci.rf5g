@@ -286,7 +286,7 @@ const methods = {
 			if (mode != 'scan' && mode != 'scan-freq') return err('Bad mode');
 			if (test != 'whitelist' && test != 'speed') return err('Bad test');
 			if (!(max >= 1 && max <= 30)) return err('Bad number of cells');
-			let items = filter(split(list, /[\s,;]+/), x => length(x));
+			let items = filter(split(list, /[ \t\n,;]+/), x => length(x));
 			for (let x in items)
 				if (!match(x, mode == 'scan' ? /^[0-9]{1,3}:[0-9]{1,5}$/ : /^[0-9]{1,5}$/))
 					return err('Bad list item: %s', [ x ]);

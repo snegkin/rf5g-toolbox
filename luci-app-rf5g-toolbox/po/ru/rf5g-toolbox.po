@@ -193,8 +193,8 @@ msgid "Current cell"
 msgstr "Текущая сота"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:60
-msgid "Cut USB power for 5 s and wait for registration. The connection drops for 1–3 minutes."
-msgstr "Снять питание USB на 5 с и дождаться регистрации. Связь пропадёт на 1–3 минуты."
+msgid "Cut USB power for 5 s, wait for the modem to power up and register. The connection drops for 1–3 minutes."
+msgstr "Снять питание USB на 5 с, дождаться включения модема и регистрации в сети. Связь пропадёт на 1–3 минуты."
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:289
 msgid "Default route"
@@ -937,8 +937,8 @@ msgid "frequencies"
 msgstr "частоты"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:685
-msgid "frequencies (X20 only)"
-msgstr "частоты (только X20)"
+msgid "frequencies (X55 — all known cells of the frequency)"
+msgstr "частоты (X55 — все известные соты частоты)"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:309
 msgid "hard — never fall back"
@@ -1459,3 +1459,27 @@ msgstr "Обновление не установилось"
 
 msgid "Actions"
 msgstr "Действия"
+
+msgid "The preferred cell (if on) locks the modem again within 2 minutes — switch it off first."
+msgstr "Предпочтительная сота (если включена) зафиксирует модем снова в течение 2 минут — сначала выключите её."
+
+msgid "The modem is locked to a cell (%s): under the lock it does not report neighbours, so the search uses the cells seen before the lock. To see all neighbours, remove the lock in the “Cell” section."
+msgstr "Модем зафиксирован на соте (%s): под фиксацией он не показывает соседей, поэтому поиск возьмёт соты, увиденные до фиксации. Чтобы увидеть всех соседей, снимите фиксацию в разделе «Сота»."
+
+msgid "restored: all"
+msgstr "возвращены: все"
+
+msgid "not restored"
+msgstr "не вернулись"
+
+msgid "no known cells on EARFCN %s"
+msgstr "на EARFCN %s не известно ни одной соты"
+
+msgid "preferred cell"
+msgstr "предпочтительная сота"
+
+msgid "manual"
+msgstr "вручную"
+
+msgid "search"
+msgstr "поиск"

@@ -1,11 +1,11 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:278
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:286
 msgid "%s (AT, PPP — sim-guard will restart ModemManager)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:289
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:297
 msgid "%s (copy %s)"
 msgstr ""
 
@@ -17,11 +17,11 @@ msgstr ""
 msgid "%s KB"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:350
+#: rf5g-toolbox/files/usr/bin/cell-scan:377
 msgid "%s Mbit/s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:350
+#: rf5g-toolbox/files/usr/bin/cell-scan:377
 msgid "%s Mbit/s (Yandex CDN)"
 msgstr ""
 
@@ -45,7 +45,7 @@ msgstr ""
 msgid "%s servers (whitelist %s, regular %s)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:366 rf5g-toolbox/files/usr/bin/cell-scan:368
+#: rf5g-toolbox/files/usr/bin/cell-scan:393 rf5g-toolbox/files/usr/bin/cell-scan:395
 msgid "%s s…"
 msgstr ""
 
@@ -53,7 +53,7 @@ msgstr ""
 msgid "%s — already installed"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:281
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:289
 msgid "%s, %s, signal %s%%"
 msgstr ""
 
@@ -85,11 +85,11 @@ msgstr ""
 msgid "AT+CFUN=1,1, ModemManager in %s s…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:764
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:782
 msgid "Actions"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:414
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:428
 msgid "Add subscription"
 msgstr ""
 
@@ -133,7 +133,7 @@ msgstr ""
 msgid "Bad test"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:129 rf5g-toolbox/files/usr/bin/cell-scan:133
+#: rf5g-toolbox/files/usr/bin/cell-scan:130 rf5g-toolbox/files/usr/bin/cell-scan:140 rf5g-toolbox/files/usr/bin/cell-scan:142
 msgid "Bands"
 msgstr ""
 
@@ -145,35 +145,35 @@ msgstr ""
 msgid "Build"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:442
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:456
 msgid "Cancel"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:780 rf5g-toolbox/files/usr/bin/cell-scan:497
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:628 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:798 rf5g-toolbox/files/usr/bin/cell-scan:532
 msgid "Cell"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:445
+#: rf5g-toolbox/files/usr/bin/cell-scan:480
 msgid "Cell %s of up to %s: EARFCN %s %s, RSRP %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:446
+#: rf5g-toolbox/files/usr/bin/cell-scan:481
 msgid "Cell %s of up to %s: PCI %s / EARFCN %s %s, RSRP %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:294 rf5g-toolbox/files/usr/bin/cell-scan:142 rf5g-toolbox/files/usr/bin/cell-scan:154
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:302 rf5g-toolbox/files/usr/bin/cell-scan:155 rf5g-toolbox/files/usr/bin/cell-scan:167
 msgid "Cell lock"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:663
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:677
 msgid "Cell mode"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:490
+#: rf5g-toolbox/files/usr/bin/cell-scan:525
 msgid "Cells checked: %s; without restrictions: %s (including the current one without lock)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:405 rf5g-toolbox/files/usr/bin/cell-scan:499
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:419 rf5g-toolbox/files/usr/bin/cell-scan:534
 msgid "Check"
 msgstr ""
 
@@ -181,7 +181,7 @@ msgstr ""
 msgid "Check (sing-box check)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:505
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:519
 msgid "Check for updates"
 msgstr ""
 
@@ -189,7 +189,7 @@ msgstr ""
 msgid "Check sites"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:514
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:528
 msgid "Checking GitHub… (under whitelists — via the tunnel, up to a minute)"
 msgstr ""
 
@@ -205,7 +205,7 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:290
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:298
 msgid "Config built"
 msgstr ""
 
@@ -213,27 +213,27 @@ msgstr ""
 msgid "Config updated: %s servers; subscriptions downloaded: %s, failed: %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:301
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:309
 msgid "Could not switch (%s)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:496
+#: rf5g-toolbox/files/usr/bin/cell-scan:531
 msgid "Current cell"
 msgstr ""
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:62
-msgid "Cut USB power for 5 s and wait for registration. The connection drops for 1–3 minutes."
+msgid "Cut USB power for 5 s, wait for the modem to power up and register. The connection drops for 1–3 minutes."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:291
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:299
 msgid "Default route"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:407
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:421
 msgid "Delete"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:470
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:484
 msgid "Delete subscription %s? Its servers leave the config after the next update."
 msgstr ""
 
@@ -241,7 +241,7 @@ msgstr ""
 msgid "Direct timeout: 5–600 s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:613
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:627
 msgid "Direct ↓ / ↑"
 msgstr ""
 
@@ -249,7 +249,7 @@ msgstr ""
 msgid "Directly through the modem, bypassing the tunnel: the whitelist (ya.ru, gosuslugi.ru, vk.com) and outside it (google.com, 1.1.1.1, github.com), then the tunnel via the bypass server. About a minute."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:406
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:420
 msgid "Disable"
 msgstr ""
 
@@ -261,7 +261,7 @@ msgstr ""
 msgid "Download all enabled subscriptions and rebuild the sing-box config; if it changed, restart sing-box."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:485
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:499
 msgid "Download directly for up to"
 msgstr ""
 
@@ -277,15 +277,15 @@ msgstr ""
 msgid "ENABLED: 0 or 1"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:404
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:418
 msgid "Edit"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:406
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:420
 msgid "Enable"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:335
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:343
 msgid "Fall back after"
 msgstr ""
 
@@ -293,19 +293,19 @@ msgstr ""
 msgid "Fallback threshold — at least 3 minutes"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:478
+#: rf5g-toolbox/files/usr/bin/cell-scan:513
 msgid "Finishing"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:523 rf5g-toolbox/files/usr/bin/rf5g-upgrade:69
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:537 rf5g-toolbox/files/usr/bin/rf5g-upgrade:69
 msgid "GitHub is unreachable (directly and via the tunnel)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:301
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:309
 msgid "Group: %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:270
+#: rf5g-toolbox/files/usr/bin/cell-scan:297
 msgid "HTTP %s"
 msgstr ""
 
@@ -313,7 +313,7 @@ msgstr ""
 msgid "HTTP %s (redirect — the site is reachable)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:123 rf5g-toolbox/files/usr/bin/cell-scan:271
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:123 rf5g-toolbox/files/usr/bin/cell-scan:298
 msgid "HTTP %s — answered with an error"
 msgstr ""
 
@@ -321,7 +321,7 @@ msgstr ""
 msgid "Happ/4.x/Android/… — as on the device that holds a slot in the subscription"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:380
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:394
 msgid "Hard lock: if this cell disappears, there will be no connection until the lock is removed here or with “Remove cell lock”. Continue?"
 msgstr ""
 
@@ -329,35 +329,35 @@ msgstr ""
 msgid "Install"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:527
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:541
 msgid "Install %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:534
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:548
 msgid "Install RF5G Toolbox %s? sing-box restarts (a few seconds without the tunnel), reload the page afterwards."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:501
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:515
 msgid "Install update"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:503
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:517
 msgid "Installed version:"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:414
+#: rf5g-toolbox/files/usr/bin/cell-scan:447
 msgid "Interrupted — removing the cell lock"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:392
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:406
 msgid "Last update"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:790
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:808
 msgid "List:"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:628
 msgid "Lock"
 msgstr ""
 
@@ -365,7 +365,7 @@ msgstr ""
 msgid "Log"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:789
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:807
 msgid "Looking for:"
 msgstr ""
 
@@ -373,7 +373,7 @@ msgstr ""
 msgid "MTS"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:146 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:636
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:146 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:650
 msgid "Mbit/s"
 msgstr ""
 
@@ -381,11 +381,11 @@ msgstr ""
 msgid "MegaFon"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:628
 msgid "Mode"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:333 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:789
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:341 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:807
 msgid "Mode:"
 msgstr ""
 
@@ -393,19 +393,19 @@ msgstr ""
 msgid "Mode: off, soft or hard"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:292 rf5g-toolbox/files/usr/bin/cell-scan:506
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:300 rf5g-toolbox/files/usr/bin/cell-scan:541
 msgid "Modem"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:480 rf5g-toolbox/files/usr/bin/cell-scan:483 rf5g-toolbox/files/usr/bin/cell-scan:486
+#: rf5g-toolbox/files/usr/bin/cell-scan:515 rf5g-toolbox/files/usr/bin/cell-scan:518 rf5g-toolbox/files/usr/bin/cell-scan:521
 msgid "Modem back"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:515
+#: rf5g-toolbox/files/usr/bin/cell-scan:553
 msgid "Modem is online: PCI %s / EARFCN %s / %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:293
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:301
 msgid "Modem port"
 msgstr ""
 
@@ -413,7 +413,7 @@ msgstr ""
 msgid "Modem reset"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:159 rf5g-toolbox/files/usr/bin/cell-scan:160 rf5g-toolbox/files/usr/bin/cell-scan:161
+#: rf5g-toolbox/files/usr/bin/cell-scan:178 rf5g-toolbox/files/usr/bin/cell-scan:179 rf5g-toolbox/files/usr/bin/cell-scan:180
 msgid "Modem restart"
 msgstr ""
 
@@ -421,11 +421,11 @@ msgstr ""
 msgid "ModemManager"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:282
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:290
 msgid "ModemManager does not see a modem"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:438
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:452
 msgid "Name"
 msgstr ""
 
@@ -433,27 +433,27 @@ msgstr ""
 msgid "Name: lowercase latin letters, digits, _ and -, up to 32 characters"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:578 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:784
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:592 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:802
 msgid "Neighbour cell search"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:324
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:332
 msgid "Neighbours:"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:434
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:448
 msgid "New subscription"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:310
+#: rf5g-toolbox/files/usr/bin/cell-scan:337
 msgid "No internet: no site opened"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:308
+#: rf5g-toolbox/files/usr/bin/cell-scan:335
 msgid "No restrictions: %s of %s sites outside the whitelist opened"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:627
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:641
 msgid "No results yet."
 msgstr ""
 
@@ -461,7 +461,7 @@ msgstr ""
 msgid "No subscriptions"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:413
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:427
 msgid "No subscriptions."
 msgstr ""
 
@@ -473,7 +473,7 @@ msgstr ""
 msgid "No update: GitHub is unreachable"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:486
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:500
 msgid "Not downloaded directly —"
 msgstr ""
 
@@ -485,27 +485,27 @@ msgstr ""
 msgid "Not installed: no checksums"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:628
 msgid "Outside the list"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:280
+#: rf5g-toolbox/files/usr/bin/cell-scan:307
 msgid "Outside the whitelist — directly through the modem"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:483
+#: rf5g-toolbox/files/usr/bin/cell-scan:518
 msgid "PCI %s / EARFCN %s / %s, RSRP %s dBm"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:453
+#: rf5g-toolbox/files/usr/bin/cell-scan:488
 msgid "PCI %s / EARFCN %s / %s, RSRP %s dBm, SINR %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:497
+#: rf5g-toolbox/files/usr/bin/cell-scan:532
 msgid "PCI %s / EARFCN %s / %s, RSRP %s dBm, SINR %s, %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:514
+#: rf5g-toolbox/files/usr/bin/cell-scan:552
 msgid "PCI %s / EARFCN %s / %s, RSRP %s dBm, address in %s s"
 msgstr ""
 
@@ -517,19 +517,19 @@ msgstr ""
 msgid "Period: 0, 1, 2, 3, 4, 6, 8, 12 or 24 h"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:287
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:295
 msgid "Pick a server manually (zashboard) ↗"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:327
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:335
 msgid "Preferred cell"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:383
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:397
 msgid "Preferred cell is off"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:392
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:406
 msgid "Prefix"
 msgstr ""
 
@@ -537,7 +537,7 @@ msgstr ""
 msgid "Prefix: latin letters, digits, _ and -, up to 20 characters"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:797
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:815
 msgid "RF5G Toolbox update"
 msgstr ""
 
@@ -545,11 +545,11 @@ msgstr ""
 msgid "RSRP: from −90 good, down to −105 fair, below — weak"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:325
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:333
 msgid "Refresh neighbours (polls the modem)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:449 rf5g-toolbox/files/usr/bin/cell-scan:453 rf5g-toolbox/files/usr/bin/cell-scan:472
+#: rf5g-toolbox/files/usr/bin/cell-scan:484 rf5g-toolbox/files/usr/bin/cell-scan:488 rf5g-toolbox/files/usr/bin/cell-scan:507
 msgid "Registration"
 msgstr ""
 
@@ -557,15 +557,15 @@ msgstr ""
 msgid "Release"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:507
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:521
 msgid "Releases on GitHub ↗"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:50
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:50 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:346
 msgid "Remove cell lock"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:599
+#: rf5g-toolbox/files/usr/bin/cell-scan:637
 msgid "Removing the cell lock"
 msgstr ""
 
@@ -573,15 +573,15 @@ msgstr ""
 msgid "Restart modem"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:545
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:559
 msgid "Restart the modem by cutting USB power? The connection drops for 1–3 minutes."
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:316 rf5g-toolbox/files/usr/bin/cell-scan:448 rf5g-toolbox/files/usr/bin/cell-scan:457
+#: rf5g-toolbox/files/usr/bin/cell-scan:343 rf5g-toolbox/files/usr/bin/cell-scan:483 rf5g-toolbox/files/usr/bin/cell-scan:492
 msgid "Result"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:793
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:811
 msgid "Results"
 msgstr ""
 
@@ -593,7 +593,7 @@ msgstr ""
 msgid "Rostelecom"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:642
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:656
 msgid "Run:"
 msgstr ""
 
@@ -601,39 +601,39 @@ msgstr ""
 msgid "Same as “Check sites” plus a 15 s speed test: download and upload, directly and through the tunnel. 1.5–2 minutes."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:337 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:452 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:491
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:345 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:466 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:505
 msgid "Save"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:449
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:463
 msgid "Saved, subscriptions are updating in the background (up to a few minutes)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:384
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:398
 msgid "Saved, the modem restarts on the selected cell (1–3 minutes)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:570
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:584
 msgid "Search"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:414
+#: rf5g-toolbox/files/usr/bin/cell-scan:447
 msgid "Search interrupted, cell lock removed"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:693
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:707
 msgid "Search:"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:288
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:296
 msgid "Selected now"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:392
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:406
 msgid "Server"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:285
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:293
 msgid "Server group"
 msgstr ""
 
@@ -641,19 +641,19 @@ msgstr ""
 msgid "Server prefix"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:392
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:406
 msgid "Servers"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:356
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:370
 msgid "Serving:"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:628
 msgid "Signal"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:658
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:672
 msgid "Sites"
 msgstr ""
 
@@ -661,43 +661,43 @@ msgstr ""
 msgid "Sites and speed"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:318
+#: rf5g-toolbox/files/usr/bin/cell-scan:345
 msgid "Speed"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:354
+#: rf5g-toolbox/files/usr/bin/cell-scan:381
 msgid "Speed — %s s per measurement"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:743
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:761
 msgid "Start search"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:336
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:344
 msgid "State:"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:761
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:779
 msgid "Status"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:230 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:744
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:230 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:762
 msgid "Stop"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:579
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:593
 msgid "Stop search"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:585
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:599
 msgid "Stop the search? The cell lock is removed and the modem restarts."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:392
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:406
 msgid "Subscription"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:434
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:448
 msgid "Subscription %s"
 msgstr ""
 
@@ -713,7 +713,7 @@ msgstr ""
 msgid "Subscription check (the config is not changed)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:461
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:475
 msgid "Subscription check: %s"
 msgstr ""
 
@@ -725,7 +725,7 @@ msgstr ""
 msgid "Subscription link must be http(s)://…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:289 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:774 rf5g-toolbox/files/usr/bin/rf5g-update:97
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:297 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:792 rf5g-toolbox/files/usr/bin/rf5g-update:97
 msgid "Subscriptions"
 msgstr ""
 
@@ -733,7 +733,7 @@ msgstr ""
 msgid "T2"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:628
 msgid "Target"
 msgstr ""
 
@@ -749,7 +749,7 @@ msgstr ""
 msgid "The config was not built, the previous one is in use"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:436
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:450
 msgid "The headers must exactly match the device that already holds a slot in the subscription (capture them with tools/hdrlog.py on a computer). Subscriptions are downloaded again after saving."
 msgstr ""
 
@@ -757,20 +757,28 @@ msgstr ""
 msgid "The latest version is already installed: %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:521
+#: rf5g-toolbox/files/usr/bin/cell-scan:559
 msgid "The modem did not register within 3 minutes — sim-guard will take care of it"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:359
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:713
+msgid "The modem is locked to a cell (%s): under the lock it does not report neighbours, so the search uses the cells seen before the lock. To see all neighbours, remove the lock in the “Cell” section."
+msgstr ""
+
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:373
 msgid "The modem is not on a cell now."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:786
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:804
 msgid "The modem locks onto neighbour cells one by one. The “no restrictions” test checks sites from the whitelist and outside it on each cell (1.5–3 minutes per cell). “Maximum speed” does the same plus download and upload measurements, directly and through the tunnel (2.5–4 minutes per cell). The connection drops meanwhile; the lock is removed at the end."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:329
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:337
 msgid "The modem stays on the selected cell (PCI + EARFCN) and only in its band, even if a stronger one is nearby. Soft: if the modem is not on it or has no internet longer than the threshold, the lock is removed and the modem works on any cell; after “retry” it tries the selected one again. Hard: the lock is never removed — if the cell is switched off or reconfigured, there will be no connection. Pick a cell from the neighbours or enter it manually."
+msgstr ""
+
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:351
+msgid "The preferred cell (if on) locks the modem again within 2 minutes — switch it off first."
 msgstr ""
 
 #: rf5g-toolbox/files/usr/bin/rf5g-upgrade:81
@@ -781,11 +789,11 @@ msgstr ""
 msgid "The update was not installed"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:525
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:539
 msgid "This is the latest version (%s)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:668 rf5g-toolbox/files/usr/bin/cell-scan:282
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:628 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:682 rf5g-toolbox/files/usr/bin/cell-scan:309
 msgid "Tunnel"
 msgstr ""
 
@@ -793,7 +801,7 @@ msgstr ""
 msgid "Tunnel timeout: 10–1800 s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:613
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:627
 msgid "Tunnel ↓ / ↑"
 msgstr ""
 
@@ -801,11 +809,11 @@ msgstr ""
 msgid "USB power"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:487
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:501
 msgid "Under whitelists the subscription site may be blocked directly — then it is downloaded through an already working bypass server (slow, hence the longer timeout). If it fails, the servers from the previous copy stay."
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:776
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:794
 msgid "Update"
 msgstr ""
 
@@ -813,11 +821,11 @@ msgstr ""
 msgid "Update RF5G Toolbox"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:529
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:543
 msgid "Update available: %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:491
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:505
 msgid "Update settings saved"
 msgstr ""
 
@@ -825,7 +833,7 @@ msgstr ""
 msgid "Update subscriptions"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:484
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:498
 msgid "Update subscriptions:"
 msgstr ""
 
@@ -833,19 +841,19 @@ msgstr ""
 msgid "Updated to %s — reload the page"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:614
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:628
 msgid "Whitelist"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:278
+#: rf5g-toolbox/files/usr/bin/cell-scan:305
 msgid "Whitelist — directly through the modem, bypassing the tunnel"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:309
+#: rf5g-toolbox/files/usr/bin/cell-scan:336
 msgid "Whitelist: only listed sites open (%s of %s)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:432
+#: rf5g-toolbox/files/usr/bin/cell-scan:467
 msgid "Without lock: PCI %s / EARFCN %s / %s, RSRP %s dBm"
 msgstr ""
 
@@ -853,19 +861,19 @@ msgstr ""
 msgid "Yota"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:549
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:563
 msgid "already running"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:659
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:673
 msgid "answered (HTTP code in the tooltip)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:660
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:674
 msgid "answered with an error"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:789
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:807
 msgid "at most"
 msgstr ""
 
@@ -877,23 +885,23 @@ msgstr ""
 msgid "building…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:357
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:371
 msgid "by search"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:669
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:683
 msgid "came up via the bypass server"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:639
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:653
 msgid "cells"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:789
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:807
 msgid "cells."
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:291
+#: rf5g-toolbox/files/usr/bin/cell-scan:318
 msgid "checking (up to %s s)…"
 msgstr ""
 
@@ -901,23 +909,23 @@ msgstr ""
 msgid "checking GitHub…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:265 rf5g-toolbox/files/usr/bin/rf5g-update:134 rf5g-toolbox/files/usr/bin/rf5g-upgrade:88
+#: rf5g-toolbox/files/usr/bin/cell-scan:292 rf5g-toolbox/files/usr/bin/rf5g-update:134 rf5g-toolbox/files/usr/bin/rf5g-upgrade:88
 msgid "checking…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:166
+#: rf5g-toolbox/files/usr/bin/cell-scan:185
 msgid "clearing in the modem…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:359
+#: rf5g-toolbox/files/usr/bin/cell-scan:386
 msgid "cloudflare is blocked — Yandex CDN, %s s…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:357 rf5g-toolbox/files/usr/bin/cell-scan:362
+#: rf5g-toolbox/files/usr/bin/cell-scan:384 rf5g-toolbox/files/usr/bin/cell-scan:389
 msgid "cloudflare, %s s…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:402
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:416
 msgid "copy %s"
 msgstr ""
 
@@ -929,11 +937,11 @@ msgstr ""
 msgid "cut for %s s…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:159 rf5g-toolbox/files/usr/bin/cell-scan:176
+#: rf5g-toolbox/files/usr/bin/cell-scan:178 rf5g-toolbox/files/usr/bin/cell-scan:195
 msgid "cutting USB power…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:561 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:695
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:575 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:709
 msgid "details"
 msgstr ""
 
@@ -941,7 +949,7 @@ msgstr ""
 msgid "device identifier; without it the panel returns a stub"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:670 rf5g-toolbox/files/usr/bin/cell-scan:293
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:684 rf5g-toolbox/files/usr/bin/cell-scan:320
 msgid "did not come up"
 msgstr ""
 
@@ -953,7 +961,7 @@ msgstr ""
 msgid "direct — without VPN"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:318
+#: rf5g-toolbox/files/usr/bin/cell-scan:345
 msgid "direct ↓/↑ %s / %s, tunnel ↓/↑ %s / %s Mbit/s"
 msgstr ""
 
@@ -961,27 +969,27 @@ msgstr ""
 msgid "directly"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:658
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:672
 msgid "directly through the modem, bypassing the tunnel. Whitelist: ya.ru, gosuslugi.ru, vk.com; outside the list: google.com, 1.1.1.1, github.com"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:595
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:609
 msgid "directly through the modem: download / upload"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:75 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:398 rf5g-toolbox/files/usr/bin/rf5g-update:104
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:75 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:412 rf5g-toolbox/files/usr/bin/rf5g-update:104
 msgid "disabled"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:153 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:557 rf5g-toolbox/files/usr/bin/cell-scan:160
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:153 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:571 rf5g-toolbox/files/usr/bin/cell-scan:179
 msgid "done"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:617
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:631
 msgid "download / upload through the modem bypassing the tunnel, %s s per measurement: cloudflare; if blocked by the whitelist — download from the Yandex CDN (ya)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:618
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:632
 msgid "download / upload through the tunnel, %s s per measurement, if it came up on this cell; upload matters most for cameras"
 msgstr ""
 
@@ -989,15 +997,15 @@ msgstr ""
 msgid "download failed"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:595
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:609
 msgid "download from the Yandex CDN — cloudflare is blocked"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:355 rf5g-toolbox/files/usr/bin/cell-scan:357 rf5g-toolbox/files/usr/bin/cell-scan:359
+#: rf5g-toolbox/files/usr/bin/cell-scan:382 rf5g-toolbox/files/usr/bin/cell-scan:384 rf5g-toolbox/files/usr/bin/cell-scan:386
 msgid "download, direct"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:356 rf5g-toolbox/files/usr/bin/cell-scan:366
+#: rf5g-toolbox/files/usr/bin/cell-scan:383 rf5g-toolbox/files/usr/bin/cell-scan:393
 msgid "download, tunnel"
 msgstr ""
 
@@ -1017,7 +1025,7 @@ msgstr ""
 msgid "downloading…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:742
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:760
 msgid "empty — all neighbours; or 241:200 429:3048 / 100 3400"
 msgstr ""
 
@@ -1025,11 +1033,11 @@ msgstr ""
 msgid "error: %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:479
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:493
 msgid "every %s h"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:154 rf5g-toolbox/files/usr/bin/cell-scan:161 rf5g-toolbox/files/usr/bin/cell-scan:178
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:154 rf5g-toolbox/files/usr/bin/cell-scan:180 rf5g-toolbox/files/usr/bin/cell-scan:197
 msgid "failed"
 msgstr ""
 
@@ -1041,27 +1049,27 @@ msgstr ""
 msgid "failed: neither USB power nor AT reset worked"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:255
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:263
 msgid "fallback to any cell, back in %s min"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:686 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:689
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:700 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:703
 msgid "finished"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:486
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:500
 msgid "for up to"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:639
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:653
 msgid "frequencies"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:735
-msgid "frequencies (X20 only)"
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:753
+msgid "frequencies (X55 — all known cells of the frequency)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:311
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:319
 msgid "hard — never fall back"
 msgstr ""
 
@@ -1081,11 +1089,11 @@ msgstr ""
 msgid "installing…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:686 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:688
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:700 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:702
 msgid "interrupted"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:426
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:440
 msgid "latin letters: burger"
 msgstr ""
 
@@ -1093,19 +1101,23 @@ msgstr ""
 msgid "loading…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:696
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:710
 msgid "lock: %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:253
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:261
 msgid "locked"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:254
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:262
 msgid "locked, but not on it or without internet for %s min"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:479
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:255
+msgid "manual"
+msgstr ""
+
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:493
 msgid "manually only"
 msgstr ""
 
@@ -1113,19 +1125,19 @@ msgstr ""
 msgid "match"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:739
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:757
 msgid "maximum speed"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:335
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:343
 msgid "min"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:335
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:343
 msgid "min without connection, retry after"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:256 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:280
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:264 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:288
 msgid "modem"
 msgstr ""
 
@@ -1137,19 +1149,19 @@ msgstr ""
 msgid "moved"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:734
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:752
 msgid "neighbour cells (PCI + frequency)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:661
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:675
 msgid "no answer"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:121 rf5g-toolbox/files/usr/bin/cell-scan:269
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:121 rf5g-toolbox/files/usr/bin/cell-scan:296
 msgid "no answer (connection reset or timeout)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:267
+#: rf5g-toolbox/files/usr/bin/cell-scan:294
 msgid "no answer, retrying…"
 msgstr ""
 
@@ -1157,23 +1169,27 @@ msgstr ""
 msgid "no errors"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:103 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:249 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:666
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:103 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:249 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:680
 msgid "no internet"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:247 rf5g-toolbox/files/usr/bin/cell-scan:472
+#: rf5g-toolbox/files/usr/bin/cell-scan:167
+msgid "no known cells on EARFCN %s"
+msgstr ""
+
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:247 rf5g-toolbox/files/usr/bin/cell-scan:507
 msgid "no registration"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:103 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:249 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:664
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:103 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:249 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:678
 msgid "no restrictions"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:738
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:756
 msgid "no restrictions (whitelists)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:633
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:647
 msgid "no restrictions: %s"
 msgstr ""
 
@@ -1193,15 +1209,15 @@ msgstr ""
 msgid "no subscriptions"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:294
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:302
 msgid "none"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:472 rf5g-toolbox/files/usr/bin/cell-scan:520
+#: rf5g-toolbox/files/usr/bin/cell-scan:507 rf5g-toolbox/files/usr/bin/cell-scan:558
 msgid "none within %s s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:593 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:671 rf5g-toolbox/files/usr/bin/cell-scan:295
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:607 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:685 rf5g-toolbox/files/usr/bin/cell-scan:322
 msgid "not checked: the default route is not via the modem"
 msgstr ""
 
@@ -1217,7 +1233,7 @@ msgstr ""
 msgid "not downloaded — the previous copy is kept"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:462
+#: rf5g-toolbox/files/usr/bin/cell-scan:497
 msgid "not held: the network moved the modem to PCI %s / EARFCN %s / %s — not checked"
 msgstr ""
 
@@ -1229,51 +1245,55 @@ msgstr ""
 msgid "not measured"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:349
+#: rf5g-toolbox/files/usr/bin/cell-scan:376
 msgid "not measured: the tunnel did not come up"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:486
+#: rf5g-toolbox/files/usr/bin/cell-scan:521
 msgid "not registered yet — sim-guard will take care of it"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:284
+#: rf5g-toolbox/files/usr/bin/cell-scan:144
+msgid "not restored"
+msgstr ""
+
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:292
 msgid "not running"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:690
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:704
 msgid "not started"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:372
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:386
 msgid "not visible now, by search"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:666
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:680
 msgid "nothing opened"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:457
+#: rf5g-toolbox/files/usr/bin/cell-scan:492
 msgid "nothing opened — retrying in %s s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:253 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:311
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:261 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:319
 msgid "off"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:479
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:493
 msgid "once a day (04:41)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:129
+#: rf5g-toolbox/files/usr/bin/cell-scan:130
 msgid "only B%s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:665
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:679
 msgid "only listed sites opened"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:281
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:289
 msgid "operator ?"
 msgstr ""
 
@@ -1281,15 +1301,19 @@ msgstr ""
 msgid "phone model"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:320
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:328
 msgid "polling the modem…"
+msgstr ""
+
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:255
+msgid "preferred cell"
 msgstr ""
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:42
 msgid "regular — ordinary servers"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:172
+#: rf5g-toolbox/files/usr/bin/cell-scan:191
 msgid "removed"
 msgstr ""
 
@@ -1297,11 +1321,15 @@ msgstr ""
 msgid "restarting sing-box…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:133
+#: rf5g-toolbox/files/usr/bin/cell-scan:140
 msgid "restored: %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:153 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:284 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:683
+#: rf5g-toolbox/files/usr/bin/cell-scan:142
+msgid "restored: all"
+msgstr ""
+
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:153 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:292 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:697
 msgid "running"
 msgstr ""
 
@@ -1309,27 +1337,31 @@ msgstr ""
 msgid "running…"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:485 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:486
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:499 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:500
 msgid "s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:294
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:255
+msgid "search"
+msgstr ""
+
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:302
 msgid "search in progress"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:695
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:709
 msgid "search progress"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:284
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:292
 msgid "service started, API does not answer"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:365
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:379
 msgid "serving"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:433
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:447
 msgid "show the link and HWID"
 msgstr ""
 
@@ -1337,7 +1369,7 @@ msgstr ""
 msgid "sing-box config"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:295
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:303
 msgid "sing-box panel"
 msgstr ""
 
@@ -1349,15 +1381,15 @@ msgstr ""
 msgid "skipped"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:311
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:319
 msgid "soft — fall back when the connection is lost"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:664
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:678
 msgid "something outside the whitelist opened"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:636
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:650
 msgid "speed, tunnel upload up to %s"
 msgstr ""
 
@@ -1377,23 +1409,23 @@ msgstr ""
 msgid "the config did not change — no restart needed"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:171
+#: rf5g-toolbox/files/usr/bin/cell-scan:190
 msgid "the modem did not respond"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:498
+#: rf5g-toolbox/files/usr/bin/cell-scan:533
 msgid "the modem is not on a cell now"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:154
+#: rf5g-toolbox/files/usr/bin/cell-scan:173
 msgid "the modem refused"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:448
+#: rf5g-toolbox/files/usr/bin/cell-scan:483
 msgid "the modem refused the lock — skipping"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:602
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:616
 msgid "the network moved the modem off the locked cell; the row shows where to"
 msgstr ""
 
@@ -1405,63 +1437,63 @@ msgstr ""
 msgid "the rf5g service is disabled — the config is saved"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:593
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:607
 msgid "the tunnel did not come up"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:592
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:606
 msgid "the tunnel via the bypass server works"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:597
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:611
 msgid "through the tunnel: download / upload (camera video goes as upload)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:358
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:372
 msgid "tower on 4cells ↗"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:607
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:621
 msgid "tower ↗"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:346
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:360
 msgid "tunnel ↑ %s Mbit/s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:355 rf5g-toolbox/files/usr/bin/cell-scan:362
+#: rf5g-toolbox/files/usr/bin/cell-scan:382 rf5g-toolbox/files/usr/bin/cell-scan:389
 msgid "upload, direct"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:356 rf5g-toolbox/files/usr/bin/cell-scan:368
+#: rf5g-toolbox/files/usr/bin/cell-scan:383 rf5g-toolbox/files/usr/bin/cell-scan:395
 msgid "upload, tunnel"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:283 rf5g-toolbox/files/usr/bin/cell-scan:291 rf5g-toolbox/files/usr/bin/cell-scan:292
+#: rf5g-toolbox/files/usr/bin/cell-scan:310 rf5g-toolbox/files/usr/bin/cell-scan:318 rf5g-toolbox/files/usr/bin/cell-scan:319
 msgid "via the bypass server"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:77 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:486 rf5g-toolbox/files/usr/bin/rf5g-update:41
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:77 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:500 rf5g-toolbox/files/usr/bin/rf5g-update:41
 msgid "via the own tunnel"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:153 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:253 rf5g-toolbox/files/usr/bin/cell-scan:279
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:153 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:261 rf5g-toolbox/files/usr/bin/cell-scan:306
 msgid "waiting"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:449
+#: rf5g-toolbox/files/usr/bin/cell-scan:484
 msgid "waiting (up to %s s)…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:480
+#: rf5g-toolbox/files/usr/bin/cell-scan:515
 msgid "waiting for registration…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:509
+#: rf5g-toolbox/files/usr/bin/cell-scan:544
 msgid "waiting… %s s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:103 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:249 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:665
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:103 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:249 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:679
 msgid "whitelist"
 msgstr ""
 
@@ -1473,22 +1505,22 @@ msgstr ""
 msgid "with a warning"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:599
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:613
 msgid "without lock"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:292
+#: rf5g-toolbox/files/usr/bin/cell-scan:319
 msgid "works"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:142
+#: rf5g-toolbox/files/usr/bin/cell-scan:155
 msgid "writing to the modem…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:156
+#: rf5g-toolbox/files/usr/bin/cell-scan:175
 msgid "written to the modem (%s)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:362
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:376
 msgid "— pick (%s visible) or enter below —"
 msgstr ""

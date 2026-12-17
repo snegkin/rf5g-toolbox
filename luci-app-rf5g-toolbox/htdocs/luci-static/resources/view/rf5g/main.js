@@ -53,13 +53,13 @@ const JOBS = {
 };
 const RELEASES = 'https://github.com/snegkin/rf5g-toolbox/releases';
 // кнопки в блоке «Состояние» (sub_test — из таблицы подписок)
-const JOB_BUTTONS = [ 'test', 'test_speed', 'subs_update', 'modem_reset', 'unlock' ];
+const JOB_BUTTONS = [ 'test', 'test_speed', 'subs_update', 'modem_reset' ];   // «Снять фиксацию» — в блоке «Сота»
 const JOB_HINT = {
 	test: _('Directly through the modem, bypassing the tunnel: the whitelist (ya.ru, gosuslugi.ru, vk.com) and outside it ' +
 		'(google.com, 1.1.1.1, github.com), then the tunnel via the bypass server. About a minute.'),
 	test_speed: _('Same as “Check sites” plus a 15 s speed test: download and upload, directly and through the tunnel. 1.5–2 minutes.'),
 	subs_update: _('Download all enabled subscriptions and rebuild the sing-box config; if it changed, restart sing-box.'),
-	modem_reset: _('Cut USB power for 5 s and wait for registration. The connection drops for 1–3 minutes.'),
+	modem_reset: _('Cut USB power for 5 s, wait for the modem to power up and register. The connection drops for 1–3 minutes.'),
 	unlock: _('Clear the cell lock in the modem, restore all bands, restart the modem and wait for registration.')
 };
 const SUB_FIELDS = [
@@ -247,6 +247,14 @@ const HELD = {
 	'да': [ _('held'), C.ok ], 'нет': [ _('moved'), C.warn ], 'нет_рег': [ _('no registration'), C.bad ], 'отказ': [ _('modem refused'), C.bad ]
 };
 const VERDICT = { 'ОТКРЫТО': [ _('no restrictions'), C.ok ], 'БЕЛЫЙ_СПИСОК': [ _('whitelist'), C.warn ], 'НЕТ_ИНТЕРНЕТА': [ _('no internet'), C.bad ] };
+// фиксация из /etc/cell-scan.locked: «pref|manual|scan PCI|- EARFCN»
+// с источником: режим «Сота» управляет только фиксацией «предпочтительная», ручную и поиска он не трогает
+function lockText(m) {
+	const [ k, p, e ] = (m || '').split(' ');
+	if (!e) return m;
+	const by = { pref: _('preferred cell'), manual: _('manual'), scan: _('search') }[k] || k;
+	return `${p == '-' ? `EARFCN ${e}` : `PCI ${p} / EARFCN ${e}`} (${by})`;
+}
 // состояние предпочтительной соты (cell-scan pref-status): код [минуты]
 function prefStateText(p) {
 	const [ k, n ] = (p?.state || '').split(' ');
@@ -291,7 +299,7 @@ return view.extend({
 			row(_('Default route'), st.wan || '—'),
 			row(_('Modem'), modemText),
 			row(_('Modem port'), port),
-			row(_('Cell lock'), s.locked ? `${s.locked}${s.active ? ` (${_('search in progress')})` : ''}` : _('none')),
+			row(_('Cell lock'), s.locked ? `${lockText(s.locked)}${s.active ? ` (${_('search in progress')})` : ''}` : _('none')),
 			row(_('sing-box panel'), E('a', { 'href': dashUrl(), 'target': '_blank', 'rel': 'noreferrer' }, `zashboard — ${window.location.hostname}:9090`))
 		]);
 	},
@@ -334,7 +342,13 @@ return view.extend({
 			E('p', {}, [ 'PCI ', this.prefPci, ' EARFCN ', this.prefEarfcn ]),
 			E('p', {}, [ _('Fall back after'), ' ', this.prefFail, ' ', _('min without connection, retry after'), ' ', this.prefRetry, ' ', _('min') ]),
 			E('p', {}, [ E('b', {}, _('State:')), ' ', this.prefState ]),
-			E('p', {}, E('button', { 'class': 'cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, 'savePref') }, _('Save')))
+			E('p', {}, E('button', { 'class': 'cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, 'savePref') }, _('Save'))),
+			E('h4', {}, _('Remove cell lock')),
+			E('div', { 'style': 'display:grid;grid-template-columns:auto 1fr;gap:.5em 1em;align-items:center' }, [
+				E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'white-space:nowrap',
+					'click': ui.createHandlerFn(this, 'runJob', 'unlock') }, JOBS.unlock),
+				E('span', { 'style': 'opacity:.8' }, JOB_HINT.unlock + ' ' +
+					_('The preferred cell (if on) locks the modem again within 2 minutes — switch it off first.')) ])
 		]);
 	},
 
@@ -693,7 +707,11 @@ return view.extend({
 			E('p', {}, [ E('b', {}, _('Search:')), ' ', state, ' ', step, ' ',
 				s.out ? E('a', { 'href': '#', 'style': 'white-space:nowrap', 'click': ev => { ev.preventDefault(); this.showScan(); } },
 					s.active ? _('search progress') : _('details')) : '',
-				s.locked ? E('span', {}, [ ' ', chip(_('lock: %s').format(s.locked), C.warn) ]) : '' ]),
+				s.locked ? E('span', {}, [ ' ', chip(_('lock: %s').format(lockText(s.locked)), C.warn) ]) : '' ]),
+			// под фиксацией модем соседей не показывает (X55 — вовсе): перебор возьмёт соты, увиденные раньше
+			s.locked && !s.active ? E('p', { 'class': 'cbi-section-descr' }, [ stIcon('warn'), ' ',
+				_('The modem is locked to a cell (%s): under the lock it does not report neighbours, so the search uses the cells seen before the lock. To see all neighbours, remove the lock in the “Cell” section.')
+					.format(lockText(s.locked)) ]) : '',
 			cur.length ? this.resultTable(cur) : ''
 		]);
 	},
@@ -732,7 +750,7 @@ return view.extend({
 		this.resultsBox = E('div');
 		this.scanMode = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none;white-space:nowrap' }, [
 			E('option', { 'value': 'scan' }, _('neighbour cells (PCI + frequency)')),
-			E('option', { 'value': 'scan-freq' }, _('frequencies (X20 only)'))
+			E('option', { 'value': 'scan-freq' }, _('frequencies (X55 — all known cells of the frequency)'))
 		]);
 		this.scanTest = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none;white-space:nowrap' }, [
 			E('option', { 'value': 'whitelist' }, _('no restrictions (whitelists)')),
