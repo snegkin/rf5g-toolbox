@@ -123,8 +123,33 @@ band_of() {
 # (X20 AT^SLBAND, X55 AT^BAND_PREF); прежний список — в /etc/cell-scan.bands, при снятии возвращается.
 BANDS_SH=/usr/share/5gmodem/bands.sh
 BANDS_SAVE=/etc/cell-scan.bands
-# bands.sh сразу после перезапуска модема отвечает «Port not found» — до 3 попыток
-bands() { for i in 1 2 3; do $BANDS_SH "$@" 2>/dev/null && return 0; sleep 5; done; return 1; }
+# bands.sh сразу после перезапуска модема отвечает «Port not found» — до 3 попыток.
+# X55 — напрямую по AT (17.12.2026): AT^BAND_PREF=LTE,2,<список> — «только эти», не больше 20 диапазонов
+# (21-й — прошивка отвечает OK и молча ничего не меняет; через bands.sh полный список так и не применялся);
+# LTE,1,<список> — «все, кроме этих»; номера, которых модем не знает, отвергаются, поэтому «все» записать
+# нельзя — пишем «все, кроме B71» (600 МГц, только Северная Америка)
+bands() {
+	[ "$(family)" = x55 ] && { x55_bands "$@"; return; }
+	for i in 1 2 3; do $BANDS_SH "$@" 2>/dev/null && return 0; sleep 5; done; return 1
+}
+x55_bands() {
+	q() { at 'AT^BAND_PREF?' | sed -n "s/^ *LTE,$1 Bands *://p" | tr ',' ' '; }
+	case "$1" in
+		getbands) r=$(q Enable); [ -n "${r% }" ] && echo $r ;;
+		getsupportedbands) r=$(echo $(q Enable) $(q Disable) | tr ' ' '\n' | grep . | sort -n | tr '\n' ' '); [ -n "$r" ] && echo $r ;;
+		setbands)
+			want=$(echo $2); sup=$(x55_bands getsupportedbands) || return 1
+			comp=$(for b in $sup; do case " $want " in *" $b "*) ;; *) printf '%s ' $b ;; esac; done)
+			if [ $(echo $want | wc -w) -le 20 ]; then c="AT^BAND_PREF=LTE,2,$(echo $want | tr ' ' ,)"
+			elif [ -n "$comp" ]; then c="AT^BAND_PREF=LTE,1,$(echo $comp | tr ' ' ,)"
+			else c="AT^BAND_PREF=LTE,1,71"; fi
+			at_ok "$c" || return 1
+			# проверка: модем мог молча не применить
+			got=" $(x55_bands getbands) "
+			for b in $want; do [ "$b" = 71 ] && [ -z "$comp" ] && continue; case "$got" in *" $b "*) ;; *) return 1 ;; esac; done ;;
+		*) return 1 ;;
+	esac
+}
 band_lock() {  # $1 EARFCN, $2 — фиксация до этой (пусто — модем не был зафиксирован)
 	[ -x $BANDS_SH ] || return 0
 	b=$(band_of $1); [ -n "$b" ] || return 0
@@ -261,6 +286,14 @@ wdev() {
 has_ip() { ip -4 addr show dev "$1" 2>/dev/null | grep -q 'inet '; }
 
 mm_modem() { mmcli -L 2>/dev/null | grep -q 'Modem/'; }
+# модем собран, но выключен (disabled) 30 с — в сеть он сам не выйдет: поднять интерфейс модема (netifd включит);
+# 17.12.2026: после замены SIM и перезапуска X55 так и оставался disabled
+mm_disabled_kick() {
+	if mmcli -m any -K 2>/dev/null | grep -q '^modem.generic.state *: disabled$'; then
+		DIS=$((${DIS:-0} + 5))
+		[ $DIS -ge 30 ] && { DIS=0; i=$(iface); [ -n "$i" ] && { log "модем выключен — ifup $i"; ifup "$i"; }; }
+	else DIS=0; fi
+}
 # логический интерфейс модема: 5gmodem заводит по интерфейсу на каждый модем (modem, modem2…, uci modem_imei) —
 # берём интерфейс текущего модема по IMEI, иначе первый modemmanager (17.12.2026: после замены модема
 # переподнимался интерфейс прежнего, и X55 так и оставался disabled)
@@ -280,6 +313,7 @@ wait_reg() {
 		d=$(wdev)
 		# пока ModemManager собирает модем, AT-порт не трогать: наш опрос мешает его пробе (17.12.2026:
 		# X55 не собирался 4 мин, пока cell-scan каждые 5 с спрашивал AT^DEBUG?)
+		mm_modem && mm_disabled_kick
 		mm_modem && case "$(serving)" in *REGISTERED*) has_ip "$d" && return 0; reg=$((reg + 5)) ;; esac
 		if [ $t -ge 90 ] && [ $pw = 0 ] && ! mm_modem; then
 			pw=1; log "ModemManager не собрал модем за 90 с — перезапуск по питанию"
@@ -561,6 +595,7 @@ cmd_wait() {
 		sleep 5; t=$((t + 5))
 		d=$(wdev)
 		mm_modem || continue   # AT-порт не трогать, пока ModemManager собирает модем (см. wait_reg)
+		mm_disabled_kick
 		case "$(serving)" in *REGISTERED*) has_ip "$d" || {
 				# в сети, но адреса нет 40 с — netifd сам не переподключил: поднять интерфейс модема
 				reg=$((reg + 5)); [ $reg -ge 40 ] && mm_modem && { reg=0; i=$(iface); [ -n "$i" ] && { log "нет адреса — ifup $i"; ifup "$i"; }; }
@@ -653,6 +688,7 @@ case "$1" in
 	scan-freq) shift; [ "$1" = --speed ] && { TEST=speed; shift; }; cmd_scan freq 99 "$@" ;;
 	lock) do_lock "$2" "$3" manual && say "зафиксировано, модем перезапускается" ;;
 	lock-freq) do_lock - "$2" manual && say "частота зафиксирована, модем перезапускается" ;;
+	bands) shift; bands "$@" ;;   # служебное: getbands | getsupportedbands | setbands "1 3 7"
 	unlock) prog sec "Removing the cell lock"; do_unlock && say "фиксация снята, модем перезапускается" ;;
 	*) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
