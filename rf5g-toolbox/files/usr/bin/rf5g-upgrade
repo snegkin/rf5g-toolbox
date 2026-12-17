@@ -1,0 +1,117 @@
+#!/bin/sh
+# Обновление RF5G Toolbox из релизов GitHub (как у luci-app-5gmodem).
+#   rf5g-upgrade check    — JSON: установленная и последняя версия, есть ли обновление
+#   rf5g-upgrade install  — скачать и поставить rf5g-toolbox, luci-app-rf5g-toolbox и стоящие переводы
+# Релиз собирает GitHub Actions (.github/workflows/release.yml): .apk (OpenWrt 25.x), .ipk (24.10) и
+# sha256sums — файлы сверяются с ним. GitHub при белых списках закрыт напрямую — тогда через свой
+# туннель (socks 127.0.0.1:7896). С PROGRESS=1 ход — строками «@…» в stderr (окно хода на странице).
+REPO=snegkin/rf5g-toolbox
+API=https://api.github.com/repos/$REPO/releases/latest
+PAGE=https://github.com/$REPO/releases/latest
+SOCKS=socks5h://127.0.0.1:7896
+T=/tmp/rf5g-upgrade
+
+prog() { [ -n "$PROGRESS" ] || return 0; local IFS='	'; echo "@$*" >&2; }
+say() { echo "$*"; logger -t rf5g-upgrade "$*"; }
+jstr() { printf '"%s"' "$(printf %s "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+# fetch СЕКУНД URL ФАЙЛ — напрямую, не вышло — через туннель (если служба rf5g работает)
+fetch() {
+	curl -sfL -m "$1" -H 'User-Agent: rf5g-toolbox' -o "$3" "$2" && return 0
+	/etc/init.d/rf5g running >/dev/null 2>&1 &&
+		curl -sfL -m $(($1 * 3)) -x $SOCKS -H 'User-Agent: rf5g-toolbox' -o "$3" "$2"
+}
+
+pm() { command -v apk >/dev/null 2>&1 && echo apk || echo opkg; }
+ext() { [ "$(pm)" = apk ] && echo apk || echo ipk; }
+# стоящие пакеты RF5G: сам набор, страница, переводы
+installed_pkgs() {
+	if [ "$(pm)" = apk ]; then apk info 2>/dev/null; else opkg list-installed 2>/dev/null | cut -d' ' -f1; fi |
+		grep -xE 'rf5g-toolbox|luci-app-rf5g-toolbox|luci-i18n-rf5g-toolbox-[a-z_-]+'
+}
+# версия rf5g-toolbox без номера сборки: 1.0.0
+installed_ver() {
+	if [ "$(pm)" = apk ]; then apk info -v 2>/dev/null | sed -n 's/^rf5g-toolbox-\([0-9][0-9.]*\)-r[0-9]*$/\1/p'
+	else opkg list-installed rf5g-toolbox 2>/dev/null | sed -n 's/^rf5g-toolbox - \([0-9][0-9.]*\).*/\1/p'; fi | head -1
+}
+# ver_gt A B — A новее B (числа через точку)
+ver_gt() {
+	awk -v a="$1" -v b="$2" 'BEGIN { n = split(a, x, "."); m = split(b, y, "."); k = n > m ? n : m
+		for (i = 1; i <= k; i++) { if (x[i] + 0 > y[i] + 0) exit 0; if (x[i] + 0 < y[i] + 0) exit 1 } exit 1 }'
+}
+release() {
+	mkdir -p $T && fetch 15 "$API" $T/release.json || return 1
+	TAG=$(jsonfilter -i $T/release.json -e '@.tag_name' 2>/dev/null); LATEST=${TAG#v}
+	[ -n "$LATEST" ]
+}
+# asset ИМЯ — ссылка на файл пакета ИМЯ нужного формата (ИМЯ-1.2.3… / ИМЯ_1.2.3…)
+asset() {
+	jsonfilter -i $T/release.json -e '@.assets[*].browser_download_url' 2>/dev/null |
+		grep -E "/$1[-_][0-9][^/]*\.$(ext)\$" | head -1
+}
+
+case "$1" in
+check)
+	CUR=$(installed_ver)
+	if ! release; then
+		printf '{"ok":false,"error":"GitHub is unreachable (directly and via the tunnel)","current":%s,"release_url":%s}\n' \
+			"$(jstr "$CUR")" "$(jstr "$PAGE")"
+		exit 0
+	fi
+	avail=false; { [ -z "$CUR" ] || ver_gt "$LATEST" "$CUR"; } && avail=true
+	printf '{"ok":true,"pm":%s,"current":%s,"latest":%s,"update_available":%s,"release_url":%s}\n' \
+		"$(jstr "$(pm)")" "$(jstr "$CUR")" "$(jstr "$LATEST")" $avail "$(jstr "$PAGE")"
+	;;
+install)
+	prog sec "Update RF5G Toolbox"
+	prog run rel "Release" "checking GitHub…"
+	CUR=$(installed_ver)
+	release || { prog fail rel "Release" "GitHub is unreachable (directly and via the tunnel)"; prog done fail "No update: GitHub is unreachable"; exit 1; }
+	if [ -n "$CUR" ] && ! ver_gt "$LATEST" "$CUR"; then
+		prog ok rel "Release" "%s — already installed" "$LATEST"; prog done ok "The latest version is already installed: %s" "$CUR"; exit 0
+	fi
+	prog ok rel "Release" "%s (installed %s)" "$LATEST" "${CUR:-—}"
+	PKGS=$(installed_pkgs); echo "$PKGS" | grep -qx rf5g-toolbox || PKGS="rf5g-toolbox $PKGS"
+	for p in $PKGS; do prog wait "p.$p" "$p" "waiting"; done
+	prog wait sum "Checksums" "waiting"; prog wait inst "Install" "waiting"
+	rm -f $T/*.apk $T/*.ipk $T/sha256sums
+	files=""
+	for p in $PKGS; do
+		u=$(asset $p)
+		[ -n "$u" ] || { prog fail "p.$p" "$p" "not in the release"; prog done fail "The release has no package %s" "$p"; exit 1; }
+		prog run "p.$p" "$p" "downloading…"
+		f=$T/$(basename "$u")
+		fetch 60 "$u" "$f" || { prog fail "p.$p" "$p" "download failed"; prog done fail "Download failed: %s" "$p"; exit 1; }
+		prog ok "p.$p" "$p" "%s KB" $(( $(wc -c < "$f") / 1024 ))
+		files="$files $f"
+	done
+	prog run sum "Checksums" "checking…"
+	u=$(jsonfilter -i $T/release.json -e '@.assets[*].browser_download_url' | grep '/sha256sums$' | head -1)
+	[ -n "$u" ] && fetch 15 "$u" $T/sha256sums ||
+		{ prog fail sum "Checksums" "no sha256sums in the release"; prog done fail "Not installed: no checksums"; exit 1; }
+	for f in $files; do
+		s=$(grep " \*\?$(basename "$f")\$" $T/sha256sums | cut -d' ' -f1)
+		[ -n "$s" ] && [ "$s" = "$(sha256sum "$f" | cut -d' ' -f1)" ] ||
+			{ prog fail sum "Checksums" "%s does not match" "$(basename "$f")"; prog done fail "Not installed: checksum mismatch"; exit 1; }
+	done
+	prog ok sum "Checksums" "match"
+	prog run inst "Install" "installing…"
+	say "обновление $CUR → $LATEST:$(for f in $files; do printf ' %s' "$(basename "$f")"; done)"
+	if [ "$(pm)" = apk ]; then apk add --allow-untrusted $files > $T/install.log 2>&1
+	else opkg install $files > $T/install.log 2>&1; fi
+	r=$?
+	rm -f $files /etc/config/rf5g.apk-new /etc/config/rf5g-opkg
+	if [ $r = 0 ] && [ "$(installed_ver)" = "$LATEST" ]; then
+		prog ok inst "Install" "installed"
+		prog done ok "Updated to %s — reload the page" "$LATEST"
+		say "обновлено до $LATEST"
+	else
+		prog fail inst "Install" "%s" "$(tail -1 $T/install.log | tr '\t' ' ')"
+		prog done fail "The update was not installed"
+		say "обновление не встало: $(tail -3 $T/install.log | tr '\n' ' ')"
+		exit 1
+	fi
+	;;
+*)
+	sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

@@ -1,0 +1,57 @@
+# Релиз по тегу v<версия> (версия — PKG_VERSION в rf5g-toolbox/Makefile): пакеты собираются в SDK OpenWrt
+# 25.x (.apk) и 24.10 (.ipk) скриптом tools/build.sh и выкладываются в релиз вместе с sha256sums —
+# по ним роутер проверяет и ставит обновление (rf5g-upgrade, кнопка на странице LuCI).
+# Пакеты без кода (PKGARCH all), поэтому подходит SDK любой платформы — берётся mediatek/filogic.
+name: release
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        sdk:
+          - https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          - https://downloads.openwrt.org/releases/24.10.8/targets/mediatek/filogic/openwrt-sdk-24.10.8-mediatek-filogic_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Version matches the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "v$(sed -n 's/^PKG_VERSION:=//p' rf5g-toolbox/Makefile)" = "$GITHUB_REF_NAME"
+      - name: Translations complete
+        run: python3 tools/i18n.py check
+      - name: SDK
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential gawk gettext libncurses-dev python3 python3-setuptools rsync unzip zstd file wget
+          wget -q "${{ matrix.sdk }}" -O sdk.tar.zst
+          mkdir sdk && tar --zstd -xf sdk.tar.zst -C sdk --strip-components=1 && rm sdk.tar.zst
+      - name: Build
+        run: tools/build.sh "$PWD/sdk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ strategy.job-index }}
+          path: private/pkg/rf5g/*
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cd dist && sha256sum * > sha256sums && cat sha256sums
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

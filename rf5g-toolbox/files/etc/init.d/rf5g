@@ -1,0 +1,64 @@
+#!/bin/sh /etc/rc.common
+# Весь IPv4-трафик LAN (кроме частных сетей) через sing-box (tproxy) по подписке Happ.
+
+USE_PROCD=1
+START=99
+STOP=10
+
+CONF=/etc/rf5g/config.json
+LAN=br-lan
+PORT=7895
+MARK=0x10
+TABLE=110
+
+nft_up() {
+	nft delete table inet rf5g 2>/dev/null
+	nft -f - <<EOF
+table inet rf5g {
+	set bypass4 {
+		type ipv4_addr
+		flags interval
+		elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16,
+			     172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4 }
+	}
+	chain pre {
+		type filter hook prerouting priority mangle; policy accept;
+		iifname != "$LAN" return
+		meta nfproto != ipv4 return
+		ip daddr @bypass4 return
+		udp dport 443 reject
+		meta l4proto { tcp, udp } meta mark set $MARK tproxy ip to 127.0.0.1:$PORT accept
+	}
+}
+EOF
+	ip rule del fwmark $MARK lookup $TABLE 2>/dev/null
+	ip rule add fwmark $MARK lookup $TABLE pref 110
+	ip route replace local 0.0.0.0/0 dev lo table $TABLE
+}
+
+nft_down() {
+	nft delete table inet rf5g 2>/dev/null
+	ip rule del fwmark $MARK lookup $TABLE 2>/dev/null
+	ip route flush table $TABLE 2>/dev/null
+}
+
+start_service() {
+	mkdir -p /tmp/rf5g
+	[ -s "$CONF" ] || /usr/bin/rf5g-update --no-restart || {
+		logger -t rf5g "no config, not starting"
+		return 1
+	}
+
+	procd_open_instance
+	procd_set_param command /usr/bin/sing-box run -c "$CONF" -D /tmp/rf5g
+	procd_set_param respawn 3600 5 0
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+
+	nft_up
+}
+
+stop_service() {
+	nft_down
+}

@@ -1,0 +1,142 @@
+# RF5G Toolbox
+
+**English** · [Русский](README.md)
+
+A toolbox for an OpenWrt router with an LTE/5G modem: VPN for the whole LAN from **Happ** subscriptions
+(Remnawave panels) via sing-box — including under mobile operator **whitelists** — plus modem tools:
+neighbour cell search that checks what is reachable and measures speed, locking onto a chosen cell,
+a SIM guard and restart of a hung modem, and a modem log. Everything is managed from the LuCI page
+“Services → RF5G Toolbox” (English and Russian).
+
+Built for the surveillance cameras of a garage cooperative: the router with a SIM card sits on site,
+mobile internet is the only option, and the operator keeps switching whitelists on.
+
+## Features
+
+- **VPN for the LAN.** A subscription is downloaded in the Happ format (xray JSON) with the headers of the
+  device that already holds a slot in it (HWID) and converted into a sing-box config by a ucode script right
+  on the router. Groups: `auto` (urltest over all servers — under whitelists it switches to bypass servers
+  by itself), `whitelist`, `regular`, `direct`; pick a server manually in the zashboard panel on :9090.
+- **Subscriptions from the page**: add, edit (link, device headers), check, disable, delete; update
+  schedule; under whitelists a subscription is downloaded through the already working tunnel. If it fails,
+  the servers from the previous copy stay.
+- **Cell check**: sites in and outside the whitelist directly through the modem, the tunnel, and optionally
+  download/upload speed directly and through the tunnel. Verdict: “no restrictions” / “whitelist” / “no internet”.
+- **Neighbour cell search**: the modem locks onto each neighbour cell (PCI + EARFCN) or frequency in turn and
+  checks it; results go into a table with links to base stations on 4cells.ru. Progress is shown in a window
+  with a mark for every step.
+- **Preferred cell**: soft (falls back to any cell when the connection is lost and retries later) or hard.
+- **Modem**: restart by cutting USB power (VBUS) or `AT+CFUN=1,1`, SIM guard (switch back to the physical
+  SIM from an empty eSIM), connection watchdog for firmware without luci-app-5gmodem, `/root/modem.log`,
+  USB mode MBIM/QMI.
+
+## Tested hardware
+
+Router — **Cudy TR3000** (mediatek/filogic): OpenWrt 24.10.4 (opkg) and **25.12.6** (apk, with luci-app-5gmodem).
+Operators — Rostelecom (T2 network, 25020) and MegaFon (25002), Russia.
+
+| Modem | Chipset | USB ID | Firmware | Mode | Cell lock | Frequency scan | Notes |
+|---|---|---|---|---|---|---|---|
+| Dell DW5821e | Snapdragon X20 (LTE Cat 16) | 413c:81d7 | T77W968.F1.0.0.4.9.GC.012 | MBIM; QMI works but does not get along with luci-app-5gmodem | yes — EFS `pci_lock` + `earfcn_lock` | yes | main test modem |
+| Dell DW5829e-eSIM | Snapdragon X20 (LTE) | 413c:81e4 | T77W968.F2.0.0.0.5.GC.001 | MBIM | yes (same as DW5821e) | yes | 2 antennas, eSIM |
+| Dell DW5930e (Foxconn T99W175) | Snapdragon X55 (5G NR / LTE) | 05c6:90d5 | T99W175.F0.6.0.0.6.GC.004 | MBIM (`AT+USBSWITCH=90D5`) | `AT^LTE_LOCK` | no | firmware sometimes hangs (`Status.Failure`, ~0.1 Mbit/s) — a restart fixes it; RSSI in ModemManager is understated |
+
+Other Snapdragon X20/X55 modems with the same AT commands (Foxconn T77W968/T99W175, Telit LN960, etc.)
+will probably work too but have not been tested. A side-by-side comparison (in Russian): [docs/modems.md](docs/modems.md).
+
+## How it works
+
+```
+LAN clients (br-lan) ──nft tproxy──► sing-box :7895 ──► urltest "auto" ──► VLESS servers of the subscriptions
+                                            │                               (whitelist bypass + foreign)
+the router itself (cron, packages, NTP) ────┘ direct;  socks 127.0.0.1:7896 — subscriptions and checks via the tunnel
+```
+
+Packages (the repository directory is an OpenWrt feed):
+
+| Package | Contents |
+|---|---|
+| `rf5g-toolbox` | service `/etc/init.d/rf5g` (sing-box under procd + nft table `inet rf5g`), `rf5g-update` (subscriptions → config), converter `/usr/share/rf5g/convert.uc`, modem scripts, hotplug, settings `/etc/config/rf5g`, data `/etc/rf5g/` (subscriptions `subs.d/*.conf`, cache, `config.json`) |
+| `luci-app-rf5g-toolbox` | the page “Services → RF5G Toolbox”, rpcd plugin `luci.rf5g`, ACL and menu; the logic lives in the same scripts, the plugin only validates arguments and runs them |
+| `luci-i18n-rf5g-toolbox-ru` | Russian translation of the page and progress |
+
+| Command | What it does |
+|---|---|
+| `rf5g-update [--test NAME] [--offline]` | cron: download subscriptions (directly, otherwise via the own tunnel) → cache → config → `sing-box check` → restart if the config changed |
+| `cell-scan` | neighbour cells; `test [--speed]` — check the current cell; `scan [--speed] [N] [PCI:EARFCN…]`, `scan-freq` (X20 only) — search; `lock`/`lock-freq`/`unlock`; `pref` — preferred cell (cron). Data — `/root/cell-scan.tsv`, log — `/root/cell-scan.log` |
+| `sim-guard` | cron every 2 min: modem hung for 3 min → restart (USB power and `AT+CFUN=1,1` alternately, at most once per 10 min and 5 times per boot); empty eSIM → back to the physical SIM. `reset`, `status` |
+| `lte-watchdog` | only without luci-app-5gmodem: no connection or speed < 50 KB/s → modem reset; tunnel down → restart rf5g; no help → reboot (at most once an hour) |
+| `modem-log` | modem log `/root/modem.log` (survives reboots): `stats`, `show` |
+| `modem-mode` | modem USB mode MBIM/QMI, `revert` |
+| `wifi-join` | connect the router as a Wi-Fi client (backup uplink, installing packages under whitelists) |
+
+With `PROGRESS=1` the scripts write progress to stderr as `@sec`, `@sub`, `@<state>`, `@done` lines with
+English templates and arguments; the page renders the progress window from them in the UI language.
+
+Console messages and logs of the scripts are in Russian.
+
+## Building the packages
+
+You need the OpenWrt SDK for the router's target (mediatek/filogic for the TR3000); the packages themselves
+are architecture-independent. One command: `tools/build.sh /path/to/SDK` → `private/pkg/rf5g/`, install with
+subscriptions: `tools/install.sh --pkg=private/pkg/rf5g root@<router> private/<name>.conf …`. By hand:
+
+```sh
+tar --zstd -xf openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+cd openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64
+echo "src-link rf5g /path/to/this/repository" >> feeds.conf.default
+./scripts/feeds update base packages luci rf5g
+./scripts/feeds install rf5g-toolbox luci-app-rf5g-toolbox
+make defconfig
+make package/luci-base/host/compile NO_DEPS=1     # po2lmo and jsmin
+make package/rf5g-toolbox/compile package/luci-app-rf5g-toolbox/compile NO_DEPS=1
+find bin/packages -name '*rf5g*'
+```
+
+SDK 25.x builds `.apk`, SDK 24.10 builds `.ipk`. Install:
+
+```sh
+scp bin/packages/*/rf5g/*.apk root@<router>:/tmp/
+ssh root@<router> 'apk add --allow-untrusted /tmp/*rf5g*.apk'     # 24.10: opkg install /tmp/*.ipk
+```
+
+Subscriptions are files `/etc/rf5g/subs.d/<name>.conf` following `/usr/share/rf5g/sub.conf.example`, or
+added from the LuCI page. When installed over the previous version (`happ-vpn`), the `uci-defaults` script
+moves subscriptions, cache, settings and cron jobs to the new paths and removes the old files.
+
+## Installing without building, modem setup
+
+From a computer over SSH, directory `tools/` (menus and messages in Russian):
+
+- `setup.sh` — whiptail menu: router address and summary (firmware, modem, operator, APN, subscriptions),
+  choosing and checking subscriptions, modem APN by operator, Wi-Fi, modem log, modem mode;
+- `build.sh /path/to/SDK` — build the packages into `private/pkg/rf5g/`;
+- `install.sh [--lte[=APN]] [--pkg=private/pkg/rf5g] root@<router> private/<name>.conf …` — installs sing-box and dependencies, copies
+  the package files (with `--pkg` — installs the built packages), subscriptions, cron jobs, enables the service; `--lte` also sets up the modem (APN,
+  default route; with luci-app-5gmodem — on its interface); installs luci-app-5gmodem if missing (`--no-5gmodem` — don't);
+- `wifi-join.sh root@<router> "SSID"` — Wi-Fi client (under whitelists packages and subscriptions cannot be downloaded via LTE);
+- `hdrlog.py`, `fetch_sub.sh`, `inspect_sub.py` — capture the Happ device headers and check a subscription;
+- `cell-scan.sh` — run a cell search from a computer with a report in `private/cell-scan/`;
+- `bench.sh` — benchmark the modem and bypass servers.
+
+```sh
+python3 -I tools/hdrlog.py 8765 requests.log     # in Happ add http://<computer>:8765/sub
+tools/fetch_sub.sh private/<name>.conf /tmp/sub.json && python3 -I tools/inspect_sub.py /tmp/sub.json
+tools/install.sh --lte root@<router> private/burger.conf private/panther.conf
+```
+
+Logs on the router: `logread -e rf5g -e sing-box -e cell-scan -e sim-guard`.
+
+## Translations
+
+Source strings are English: `_('…')` on the page, `err('…')` in rpcd, progress templates in the scripts.
+`tools/i18n.py pot` regenerates `luci-app-rf5g-toolbox/po/templates/rf5g-toolbox.pot`,
+`tools/i18n.py check` lists untranslated strings in `po/*/rf5g-toolbox.po`. A new language goes to `po/<code>/rf5g-toolbox.po`.
+
+## Documentation (in Russian)
+
+- [docs/router-cudy-tr3000.md](docs/router-cudy-tr3000.md) — router, modem, configuration;
+- [docs/modems.md](docs/modems.md) — three modems compared at one location;
+- [docs/findings.md](docs/findings.md) — pitfalls and dead ends (HWID, whitelists, modem drop-outs, MBIM/QMI).
+
+Subscriptions, HWIDs and keys are kept only in `private/` (not in git).

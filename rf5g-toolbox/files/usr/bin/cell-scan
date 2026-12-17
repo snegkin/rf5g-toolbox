@@ -1,0 +1,601 @@
+#!/bin/sh
+# Перебор соседних LTE-сот: на какой включены белые списки, на какой интернет открыт.
+# Модем по очереди фиксируется на соте (PCI + EARFCN), после регистрации проверяются сайты напрямую
+# через модем (мимо туннеля): из белого списка (ya.ru, gosuslugi.ru, vk.com) и вне его (google, 1.1.1.1,
+# github). В конце фиксация снимается.
+#   cell-scan                    — обслуживающая сота и соседи (AT^DEBUG?, AT+VZWRSRP?)
+#   cell-scan test               — проверить сайты на текущей соте, без фиксации
+#   cell-scan wait               — дождаться регистрации модема (до 180 с)
+#   cell-scan test --speed       — то же и замер скорости (скачивание и отдача, напрямую и через туннель)
+#   cell-scan scan [--speed] [N [PCI:EARFCN…]] — перебрать до N сот (по умолчанию 12) или заданные;
+#                                  --speed — на каждой соте ещё и замер скорости; лог /root/cell-scan.log
+#   cell-scan scan-freq [--speed] [EARFCN…] — перебрать частоты (без PCI): все известные или заданные (только X20)
+#                                  (в фоне: cell-scan scan > /tmp/cell-scan.out 2>&1 &  — nohup в OpenWrt нет)
+#   cell-scan lock PCI EARFCN    — зафиксировать соту вручную (остаётся до unlock)
+#   cell-scan lock-freq EARFCN   — зафиксировать частоту вручную (только X20)
+#   cell-scan unlock             — снять фиксацию
+#   cell-scan pref               — предпочтительная сота (cron раз в 2 мин, настройки в /etc/config/rf5g)
+#   cell-scan pref-status        — её состояние
+# Фиксация по моделям:
+#   X20 (Foxconn T77W968: DW5821e, DW5829e) — файлы EFS /nv/item_files/modem/lte/rrc/csp/: pci_lock,
+#     4 байта: EARFCN и PCI; earfcn_lock, 2 байта: EARFCN; младший байт первым (рецепт Demiurge67, 4pda);
+#     снятие — файлы нулевой длины. Сота фиксируется обоими файлами (частота та же). Проверено 16.12.2026
+#     на DW5821e (Ростелеком): с одним pci_lock или одним earfcn_lock сеть хэндовером уводит на свою
+#     соту (199/B7); с обоими сота другой частоты держится (323/B3); слабая сота на частоте сильной не
+#     держится ни так, ни так — модем переходит на сильную соту той же частоты;
+#   X55 (Foxconn T99W175: DW5930e) — AT^LTE_LOCK=PCI,EARFCN; снятие — AT^LTE_LOCK (как в luci-app-5gmodem);
+#     фиксации одной частоты без PCI нет.
+# Вместе с сотой модему оставляется только её диапазон (bands.sh luci-app-5gmodem), иначе сеть уводит
+# хэндовером на другой диапазон; при снятии фиксации прежний список диапазонов возвращается.
+# После записи — AT+CFUN=1,1 (перезапуск модема), сота применяется при регистрации.
+# Фиксация «рекомендательная»: модем или сеть может увести на другую соту — фактическая сота читается
+# после регистрации; не удержалась — помечается и не проверяется (это был бы повтор замера другой соты).
+# Сота без обслуживания ждёт до таймаута.
+# Пока идёт перебор, sim-guard и lte-watchdog модем не трогают (/tmp/cell-scan.active).
+# Перебор оборвался (питание, kill -9) — фиксацию снимет sim-guard (/etc/cell-scan.locked = scan).
+# Никогда не вызывать mmcli --signal-setup и --3gpp-scan: DW5821e от них зависает.
+
+ACT=/tmp/cell-scan.active
+MARK=/etc/cell-scan.locked
+LOG=/root/cell-scan.log
+TSV=/root/cell-scan.tsv   # для отчёта (tools/cell-scan.sh): прогон, цель, удержалась, сота, вердикт, ссылка
+EFS=/nv/item_files/modem/lte/rrc/csp/pci_lock
+EFS_F=/nv/item_files/modem/lte/rrc/csp/earfcn_lock
+REG_WAIT=240
+WL_URLS="https://ya.ru https://www.gosuslugi.ru https://vk.com"
+EX_URLS="https://www.google.com/generate_204 https://1.1.1.1 https://github.com"
+TUN_URL=https://www.gstatic.com/generate_204
+# замер скорости: SPEED_T секунд на каждый замер, скорость = принято (отдано) / время
+SPEED_T=15
+SPEED_DOWN="https://speed.cloudflare.com/__down?bytes=50000000"
+SPEED_DOWN_WL=https://download.cdn.yandex.net/browser/yandex/ru/Yandex.exe   # в белом списке (302 на CDN яндекса, 225 МБ)
+SPEED_UP=https://speed.cloudflare.com/__up
+SPEED_UP_MB=16
+SOCKS=socks5h://127.0.0.1:7896
+TEST=whitelist
+
+say() { echo "$*"; }
+log() { logger -t cell-scan "$*"; }
+# Ход для страницы LuCI (только при PROGRESS=1, в stderr), поля через табуляцию:
+#   @sec	шаблон	параметры…          — раздел;  @sub	шаблон	параметры… — подраздел
+#   @СОСТОЯНИЕ	id	название	шаблон	параметры… — шаг; состояние wait|run|ok|warn|fail|skip, тот же id — обновление
+#   @done	ok|warn|fail	шаблон	параметры… — итог
+# Шаблоны — английские с %s, страница переводит их (po/<язык>/rf5g-toolbox.po) и подставляет параметры;
+# параметр с «~» в начале тоже переводится. Название шага переводится как есть (имена сайтов — нет).
+# Номер шага в переборе — префикс id ($PP), чтобы шаги разных сот не путались.
+PP=
+prog() { [ -n "$PROGRESS" ] || return 0; local IFS='	'; echo "@$*" >&2; }
+
+port() {
+	p=$(uci -q get 5gmodem.@5gmodem[0].at_port)
+	[ -c "$p" ] || p=$(ls /dev/ttyUSB* 2>/dev/null | head -1)
+	echo "$p"
+}
+at() {
+	p=$(port); [ -n "$p" ] || return 1
+	sms_tool -d "$p" at "$1" 2>/dev/null | tr -d '\r'
+}
+# команда без ответа данных: успех — код возврата sms_tool (на голое OK он ничего не печатает);
+# порт бывает занят опросом luci-app-5gmodem — до 3 попыток
+at_ok() {
+	for i in 1 2 3; do
+		p=$(port)
+		[ -n "$p" ] && sms_tool -d "$p" at "$1" >/dev/null 2>&1 && return 0
+		sleep 3
+	done
+	return 1
+}
+# перезапуск модема: снятие питания USB через sim-guard (после AT+CFUN=1,1 DW5821e в MBIM бывает
+# не собирается ModemManager — то же, что после программной перезагрузки роутера), иначе AT
+restart_modem() {
+	[ -x /usr/bin/sim-guard ] && PROG_PP=$PP /usr/bin/sim-guard power "$1" >/dev/null && return 0
+	at_ok 'AT+CFUN=1,1'
+}
+
+# X20 или X55 по USB-идентификатору; неизвестный — спросить у модема
+family() {
+	for d in /sys/bus/usb/devices/*; do
+		[ -f "$d/idVendor" ] || continue
+		case "$(cat $d/idVendor):$(cat $d/idProduct)" in
+			413c:81d7|413c:81d8|413c:81e0|413c:81e4|413c:81e6|0489:e0b4|0489:e0b5|1bc7:1910) echo x20; return ;;
+			413c:81d9|413c:8217|413c:8218|413c:8219|0489:e0d8|0489:e0d9|05c6:90d5) echo x55; return ;;
+		esac
+	done
+	case "$(at 'AT^LTE_LOCK?')" in *LTE_LOCK*) echo x55; return ;; esac
+	case "$(at "AT^EFS=\"/nv/item_files/modem/lte/common/lte_category\"")" in *EFS:*) echo x20; return ;; esac
+	echo unknown
+}
+
+# диапазон LTE по EARFCN (нисходящий канал)
+band_of() {
+	e=$1
+	for r in 1:0:599 2:600:1199 3:1200:1949 4:1950:2399 5:2400:2649 7:2750:3449 8:3450:3799 20:6150:6449 \
+		28:9210:9659 38:37750:38249 40:38650:39649 41:39650:41589; do
+		b=${r%%:*}; x=${r#*:}; lo=${x%%:*}; hi=${x#*:}
+		[ "$e" -ge "$lo" ] && [ "$e" -le "$hi" ] && { echo $b; return; }
+	done
+}
+
+# Одной фиксации соты (EFS/LTE_LOCK) мало: она действует на выбор соты в простое, а при передаче данных
+# сеть хэндовером переводит модем на сильную соту другого диапазона (17.12.2026: 241/B1 зафиксирована,
+# модем на 429/B7). Поэтому модему оставляется только диапазон соты — через bands.sh luci-app-5gmodem
+# (X20 AT^SLBAND, X55 AT^BAND_PREF); прежний список — в /etc/cell-scan.bands, при снятии возвращается.
+BANDS_SH=/usr/share/5gmodem/bands.sh
+BANDS_SAVE=/etc/cell-scan.bands
+band_lock() {  # $1 EARFCN
+	[ -x $BANDS_SH ] || return 0
+	b=$(band_of $1); [ -n "$b" ] || return 0
+	[ -s $BANDS_SAVE ] || { cur=$($BANDS_SH getbands 2>/dev/null); case "$cur" in *[0-9]*) echo "$cur" > $BANDS_SAVE; sync ;; *) return 0 ;; esac; }
+	$BANDS_SH setbands "$b" >/dev/null 2>&1 && { log "диапазоны: только B$b (было: $(cat $BANDS_SAVE))"; prog ok "${PP}bands" "Bands" "only B%s" "$b"; }
+}
+band_unlock() {
+	[ -s $BANDS_SAVE ] && [ -x $BANDS_SH ] || return 0
+	$BANDS_SH setbands "$(cat $BANDS_SAVE)" >/dev/null 2>&1 && { log "диапазоны возвращены: $(cat $BANDS_SAVE)"; prog ok "${PP}bands" "Bands" "restored: %s" "$(cat $BANDS_SAVE)"; rm -f $BANDS_SAVE; sync; }
+}
+
+hex2() { printf '%02x,%02x' $(($1 & 255)) $((($1 >> 8) & 255)); }
+
+do_lock() {  # $1 PCI или «-» (только частота), $2 EARFCN, $3 scan|manual
+	case "${1#-}$2" in ''|*[!0-9]*) say "PCI и EARFCN — числа"; return 1 ;; esac
+	[ "$1" = - ] || [ "$1" -le 503 ] || { say "PCI 0–503"; return 1; }
+	[ "$2" -le 65535 ] || { say "EARFCN до 65535"; return 1; }
+	prog run "${PP}lock" "Cell lock" "writing to the modem…"
+	case "$(family):$1" in
+		x20:-) at_ok "AT^EFS=\"$EFS\",0"; c="AT^EFS=\"$EFS_F\",2,\"$(hex2 $2)\"" ;;
+		# сота: оба файла — pci_lock (EARFCN+PCI) и earfcn_lock той же частоты; одного pci_lock мало:
+		# сеть хэндовером уводит на соту другой частоты (16.12.2026: 323/1900 с одним pci_lock — сразу
+		# на 199/3400, с обоими — держится)
+		x20:*) at_ok "AT^EFS=\"$EFS_F\",2,\"$(hex2 $2)\"" || { say "модем отказал: earfcn_lock"; return 1; }
+		       c="AT^EFS=\"$EFS\",4,\"$(hex2 $2),$(hex2 $1)\"" ;;
+		x55:-) say "X55: фиксации частоты без PCI нет"; return 1 ;;
+		x55:*) c="AT^LTE_LOCK=$1,$2" ;;
+		*) say "модем не опознан: не знаю, как фиксировать соту"; return 1 ;;
+	esac
+	at_ok "$c" || { say "модем отказал: $c"; prog fail "${PP}lock" "Cell lock" "the modem refused"; return 1; }
+	echo "${3:-manual} $1 $2" > $MARK; sync   # без sync после выключения питания файл пустой
+	prog ok "${PP}lock" "Cell lock" "written to the modem (%s)" "$(family)"
+	band_lock $2
+	log "lock PCI $1 EARFCN $2 ($(family))"
+	prog run "${PP}restart" "Modem restart" "cutting USB power…"
+	restart_modem "cell-scan lock $1 $2" && prog ok "${PP}restart" "Modem restart" "done" ||
+		prog warn "${PP}restart" "Modem restart" "failed"
+	return 0
+}
+
+do_unlock() {
+	prog run "${PP}unlock" "Cell lock" "clearing in the modem…"
+	case "$(family)" in
+		x20) at_ok "AT^EFS=\"$EFS\",0"; a=$?; at_ok "AT^EFS=\"$EFS_F\",0" || [ $a = 0 ] ;;
+		x55) at_ok 'AT^LTE_LOCK' ;;
+		*) false ;;
+	esac || { say "модем не ответил на снятие фиксации"; log "unlock failed"; prog fail "${PP}unlock" "Cell lock" "the modem did not respond"; return 1; }
+	prog ok "${PP}unlock" "Cell lock" "removed"
+	band_unlock
+	rm -f $MARK; sync
+	log unlock
+	prog run "${PP}restart" "Modem restart" "cutting USB power…"
+	restart_modem "cell-scan unlock" && prog ok "${PP}restart" "Modem restart" "done" ||
+		{ prog warn "${PP}restart" "Modem restart" "failed"; return 1; }
+}
+
+# обслуживающая сота: «PCI EARFCN BAND RSRP SINR STATUS PLMN TAC eNB-сектор»
+serving() {
+	at 'AT^DEBUG?' | awk -F': *' '
+		/^EARFCN/ { split($2, a, "/"); e = a[1] }
+		/^BAND/ { b = $2 }
+		/^PLMN/ { pl = $2; gsub(/ /, "", pl) }
+		/^TAC/ { t = $2 }
+		/^eNB ID/ { p = $2; sub(/.*\(/, "", p); sub(/\).*/, "", p); en = $2; sub(/\(.*/, "", en) }
+		/^RSRP/ { r = $2; sub(/dBm.*/, "", r) }
+		/^RS-SINR/ { s = $2; sub(/dB.*/, "", s) }
+		/^STATUS/ { st = $2 }
+		# X55 (T99W175): RAT:LTE, mcc:250,mnc:02, lte_cell_id:<ECI>, lte_tac:, pcell: lte_band:7 …,
+		# channel:3048 pci:429, lte_rsrp:-78.3dBm,rsrq:…, lte_rssi:…,lte_snr:18.0dB; строки STATUS нет —
+		# есть RAT:LTE и PCI → считаем REGISTERED (как у X20)
+		/^RAT:LTE/ { lte = 1 }
+		/^mcc:/ { split($0, a, /[:,]/); pl = a[2] a[4] }
+		/^lte_cell_id:/ { split($0, a, ":"); en = int(a[2] / 256) "-" (a[2] % 256) }
+		/^lte_tac:/ { split($0, a, ":"); t = a[2] }
+		/lte_band:/ { b = $0; sub(/.*lte_band:/, "", b); sub(/[^0-9].*/, "", b) }
+		/^channel:[0-9]+ pci:/ { split($0, a, /[: ]/); e = a[2]; p = a[4] }
+		/^lte_rsrp:/ { r = $0; sub(/^lte_rsrp:/, "", r); sub(/dBm.*/, "", r) }
+		/lte_snr:/ { s = $0; sub(/.*lte_snr:/, "", s); sub(/dB.*/, "", s) }
+		END { if (st == "" && lte && p != "") st = "REGISTERED"
+		      if (e != "") printf "%s %s B%s %s %s %s %s %s %s\n", p, e, b, r, s, st, pl, t, en }'
+}
+
+# ссылка на базовую станцию на 4cells.ru: $1 PLMN (25002), $2 TAC, $3 eNB-сектор (760671-5);
+# формат из кода страницы: plmn = MCC*1000+MNC шестью цифрами, tech 3 = LTE, num = номер eNB, lac = TAC
+cells_url() {
+	case "$1$2${3%%-*}" in ''|*[!0-9]*) return ;; esac
+	printf 'https://4cells.ru/?plmn=%03d%03d&tech=3&num=%s&lac=%s' "$(echo $1 | cut -c1-3)" "$(echo $1 | cut -c4- | sed 's/^0*//;s/^$/0/')" "${3%%-*}" "$2"
+}
+
+# соседи: «PCI EARFCN RSRP», сильные первыми
+neighbours() {
+	at 'AT+VZWRSRP?' | sed 's/^+VZWRSRP: *//' | tr ',' '\n' | tr -d '" ' | grep -v '^OK$' | grep . |
+		awk '{ v[NR % 3] = $0 } NR % 3 == 0 && v[1] ~ /^[0-9]+$/ && v[0] ~ /^-[0-9]+$/ { printf "%d %d %d %.1f\n", -v[0], v[1], v[2], v[0] / 10 }' |
+		sort -n | cut -d' ' -f2-
+}
+
+# сетевой интерфейс модема (wwan0) и его логический интерфейс netifd
+wdev() {
+	for i in $(ubus list network.interface.* 2>/dev/null | sed 's/network.interface.//'); do
+		[ "$(uci -q get network.$i.proto)" = modemmanager ] || continue
+		ifstatus $i | jsonfilter -e @.l3_device 2>/dev/null && return
+	done
+	echo wwan0
+}
+has_ip() { ip -4 addr show dev "$1" 2>/dev/null | grep -q 'inet '; }
+
+mm_modem() { mmcli -L 2>/dev/null | grep -q 'Modem/'; }
+iface() {
+	for i in $(uci show network | sed -n "s/^network\.\([^.]*\)\.proto='modemmanager'$/\1/p"); do echo $i; return; done
+}
+
+# ждать регистрацию и адрес на модеме; ModemManager не собрал модем за 90 с — перезапуск по питанию
+# (один раз), зарегистрирован без адреса 40 с — ifup
+wait_reg() {
+	t=0; pw=0; reg=0
+	while [ $t -lt $REG_WAIT ]; do
+		sleep 5; t=$((t + 5))
+		d=$(wdev)
+		case "$(serving)" in *REGISTERED*) has_ip "$d" && return 0; reg=$((reg + 5)) ;; esac
+		if [ $t -ge 90 ] && [ $pw = 0 ] && ! mm_modem; then
+			pw=1; log "ModemManager не собрал модем за 90 с — перезапуск по питанию"
+			restart_modem "cell-scan: модем не собран"
+		fi
+		# собран по AT вместо MBIM — перезапуск ModemManager (sim-guard сам проверяет условие)
+		[ $t = 60 ] || [ $t = 150 ] && [ -x /usr/bin/sim-guard ] && /usr/bin/sim-guard mm-restart >/dev/null 2>&1
+		if [ $reg -ge 40 ] && mm_modem; then
+			reg=0; i=$(iface); [ -n "$i" ] && ifup "$i"
+		fi
+	done
+	return 1
+}
+
+host() { echo "$1" | sed 's,^https*://,,; s,^www\.,,; s,/.*,,'; }
+probe() {  # $1 устройство, $2 url → код HTTP или 000
+	curl -s -k -m 8 -o /dev/null -w '%{http_code}' --interface "$1" "$2" 2>/dev/null; true
+}
+
+# проверка сайтов; печатает «вердикт wl=… ex=… tun=…»
+# сайт с ходом: $1 id, $2 url → код HTTP (000 — нет ответа), один повтор
+site() {
+	h=$(host $2); prog run "$PP$1" "$h" "checking…"
+	c=$(probe $d $2)
+	[ "$c" = 000 ] && { prog run "$PP$1" "$h" "no answer, retrying…"; c=$(probe $d $2); }
+	case "$c" in
+		000) prog fail "$PP$1" "$h" "no answer (connection reset or timeout)" ;;
+		[123]??) prog ok "$PP$1" "$h" "HTTP %s" "$c" ;;
+		*) prog warn "$PP$1" "$h" "HTTP %s — answered with an error" "$c" ;;
+	esac
+	echo $c
+}
+check() {
+	d=$(wdev); wl=0; ex=0; wn=0; en=0; det=
+	# план сразу: что будет проверяться
+	prog sub "Whitelist — directly through the modem, bypassing the tunnel"
+	i=0; for u in $WL_URLS; do i=$((i + 1)); prog wait "${PP}wl$i" "$(host $u)" "waiting"; done
+	prog sub "Outside the whitelist — directly through the modem"
+	i=0; for u in $EX_URLS; do i=$((i + 1)); prog wait "${PP}ex$i" "$(host $u)" "waiting"; done
+	prog sub "Tunnel"
+	prog wait "${PP}tun" "via the bypass server" "waiting"
+	i=0; for u in $WL_URLS; do i=$((i + 1)); wn=$((wn + 1)); c=$(site wl$i $u); [ "$c" != 000 ] && wl=$((wl + 1)); det="$det $(host $u):$c"; done
+	det="$det |"
+	i=0; for u in $EX_URLS; do i=$((i + 1)); en=$((en + 1)); c=$(site ex$i $u); [ "$c" != 000 ] && ex=$((ex + 1)); det="$det $(host $u):$c"; done
+	# туннель проверяем, только если маршрут по умолчанию через модем (иначе socks уйдёт в Wi-Fi)
+	tun=-
+	if ip route show default | head -1 | grep -q "dev $d "; then
+		tun=нет
+		prog run "${PP}tun" "via the bypass server" "checking (up to %s s)…" 15
+		if curl -s -m 15 -o /dev/null -x $SOCKS $TUN_URL; then tun=да; prog ok "${PP}tun" "via the bypass server" "works"
+		else prog fail "${PP}tun" "via the bypass server" "did not come up"; fi
+	else
+		prog skip "${PP}tun" "via the bypass server" "not checked: the default route is not via the modem"
+	fi
+	if [ $ex -gt 0 ]; then v=ОТКРЫТО
+	elif [ $wl -gt 0 ]; then v=БЕЛЫЙ_СПИСОК
+	else v=НЕТ_ИНТЕРНЕТА
+	fi
+	echo "$v wl=$wl/$wn ex=$ex/$en tun=$tun [$det ]"
+}
+# итог проверки: $1 — строка check → VS (ok|warn|fail), VT (шаблон), VA, VB (параметры)
+verdict_vars() {
+	set -- $1
+	wl=${2#wl=}; ex=${3#ex=}
+	case "$1" in
+		ОТКРЫТО) VS=ok; VT="No restrictions: %s of %s sites outside the whitelist opened"; VA=${ex%/*}; VB=${ex#*/} ;;
+		БЕЛЫЙ_СПИСОК) VS=warn; VT="Whitelist: only listed sites open (%s of %s)"; VA=${wl%/*}; VB=${wl#*/} ;;
+		*) VS=fail; VT="No internet: no site opened"; VA=; VB= ;;
+	esac
+}
+# шаг итога соты: $1 id, $2 строка check; мерили скорость — ещё шаг «скорость» (id …spd)
+prog_verdict() {
+	verdict_vars "$2"
+	prog $VS "$1" "Result" "$VT" $VA $VB
+	set -- "$1" $(echo "$2" | sed -n 's/.* down=\([^ ]*\) dsrc=[^ ]* up=\([^ ]*\) tdown=\([^ ]*\) tup=\([^ ]*\).*/\1 \2 \3 \4/p')
+	[ -n "$2" ] && prog ok "${1%res}spd" "Speed" "direct ↓/↑ %s / %s, tunnel ↓/↑ %s / %s Mbit/s" "$2" "$3" "$4" "$5"
+	return 0
+}
+
+# Мбит/с из байт и секунд; меньше 5 КБ — не замер (пусто)
+mbit() {
+	awk -v b="$1" -v t="$2" 'BEGIN { if (b + 0 < 5000 || t + 0 <= 0) exit; v = b * 8 / t / 1000000;
+		printf(v < 1 ? "%.2f" : v < 10 ? "%.1f" : "%.0f", v) }'
+}
+# Байты считаются по счётчикам интерфейса модема, а не по curl: туннель (sing-box) может уйти запасным
+# маршрутом через Wi-Fi, пока модем переподключается, а отдачу через socks sing-box буферизует —
+# curl тогда насчитывает скорость, которой через модем не было (17.12.2026: «61 Мбит/с» на урезанной SIM).
+ctr() { cat /sys/class/net/$1/statistics/$2_bytes 2>/dev/null || echo 0; }
+sdown() {  # $1 — устройство модема, $2 — опции curl (--interface DEV или -x SOCKS), $3 — url
+	b0=$(ctr $1 rx); opt=$2
+	set -- $1 $(curl -s -k -L -m $SPEED_T -r 0-199999999 -o /dev/null -w '%{http_code} %{time_total}' $2 "$3" 2>/dev/null)
+	# напрямую нужен ответ сервера (иначе — закрыт, пробуем другой); через туннель на медленной связи
+	# ответ за SPEED_T может не прийти (000), но байты через модем — замер
+	case "$2" in 2??) ;; 000) case "$opt" in -x*) ;; *) return ;; esac ;; *) return ;; esac
+	mbit $(( $(ctr $1 rx) - b0 )) "$3"
+}
+sup() {  # $1 — устройство, $2 — опции curl; по таймауту кода ответа нет (000 или 100) — считаем по отданному
+	b0=$(ctr $1 tx)
+	set -- $1 $(head -c $((SPEED_UP_MB * 1048576)) /dev/zero |
+		curl -s -k -m $SPEED_T -o /dev/null -w '%{http_code} %{time_total}' -H 'Expect:' --data-binary @- $2 $SPEED_UP 2>/dev/null)
+	case "$2" in 1??|2??|000) mbit $(( $(ctr $1 tx) - b0 )) "$3" ;; esac
+}
+# проверка сайтов и замер скорости: «вердикт wl=… ex=… tun=… down=… dsrc=… up=… tdown=… tup=… [сайты]»;
+# «-» — не мерили, 0 — не получилось (заблокировано или нет связи). Напрямую скачивание с cloudflare,
+# заблокирован (белый список) — с CDN яндекса; отдача напрямую — только cloudflare. Через туннель — если он поднялся.
+pspeed() {  # шаг замера: $1 id, $2 название, $3 Мбит/с (0 — не получилось, - — не мерили), $4 пометка
+	case "$3" in -) prog skip "$PP$1" "$2" "not measured: the tunnel did not come up" ;; 0|'') prog fail "$PP$1" "$2" "failed" ;;
+		*) if [ -n "$4" ]; then prog ok "$PP$1" "$2" "%s Mbit/s (Yandex CDN)" "$3"; else prog ok "$PP$1" "$2" "%s Mbit/s" "$3"; fi ;; esac
+}
+check_speed() {
+	r=$(check); d=$(wdev)
+	prog sub "Speed — %s s per measurement" $SPEED_T
+	prog wait "${PP}sd" "download, direct" "waiting"; prog wait "${PP}su" "upload, direct" "waiting"
+	prog wait "${PP}td" "download, tunnel" "waiting"; prog wait "${PP}tu" "upload, tunnel" "waiting"
+	prog run "${PP}sd" "download, direct" "cloudflare, %s s…" $SPEED_T
+	src=cf; dn=$(sdown $d "--interface $d" "$SPEED_DOWN")
+	[ -n "$dn" ] || { src=ya; prog run "${PP}sd" "download, direct" "cloudflare is blocked — Yandex CDN, %s s…" $SPEED_T; dn=$(sdown $d "--interface $d" "$SPEED_DOWN_WL"); }
+	[ -n "$dn" ] || { src=-; dn=0; }
+	pspeed sd "download, direct" $dn "$([ $src = ya ] && echo ya)"
+	prog run "${PP}su" "upload, direct" "cloudflare, %s s…" $SPEED_T
+	up=$(sup $d "--interface $d"); up=${up:-0}; pspeed su "upload, direct" $up
+	td=-; tu=-
+	case "$r" in *tun=да*)
+		prog run "${PP}td" "download, tunnel" "%s s…" $SPEED_T; td=$(sdown $d "-x $SOCKS" "$SPEED_DOWN"); td=${td:-0}
+		pspeed td "download, tunnel" $td
+		prog run "${PP}tu" "upload, tunnel" "%s s…" $SPEED_T; tu=$(sup $d "-x $SOCKS"); tu=${tu:-0}
+		pspeed tu "upload, tunnel" $tu ;;
+	*) pspeed td "download, tunnel" -; pspeed tu "upload, tunnel" - ;;
+	esac
+	echo "${r%% \[*} down=$dn dsrc=$src up=$up tdown=$td tup=$tu [${r#*\[}"
+}
+run_test() { if [ "$TEST" = speed ]; then check_speed; else check; fi; }
+
+# строка TSV: $1 цель («PCI EARFCN», «- EARFCN» или «без фиксации»), $2 итог (да/нет/нет_рег/отказ),
+# $3 результат check или пусто; обслуживающая сота читается здесь же
+rec() {
+	set -- "$1" "$2" "$3" $(serving)
+	v=$(echo "$3" | awk '{print $1}'); wl=$(echo "$3" | sed -n 's/.*wl=\([^ ]*\).*/\1/p')
+	ex=$(echo "$3" | sed -n 's/.*ex=\([^ ]*\).*/\1/p'); tun=$(echo "$3" | sed -n 's/.*tun=\([^ ]*\).*/\1/p')
+	det=$(echo "$3" | sed -n 's/.*\[ *\(.*\) *\].*/\1/p')
+	sp=; for k in down dsrc up tdown tup; do sp="$sp	$(echo "$3" | sed -n "s/.* $k=\([^ ]*\).*/\1/p")"; done
+	printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' \
+		"$RUN" "$FAM" "$1" "$2" "${10}" "${11}" "$4" "$5" "$6" "${12}" "$7" "$8" "$v" "$wl" "$ex" "$tun" "$det" \
+		"$(cells_url ${10} ${11} ${12})" "$(date '+%T')" "$MODE" "$TEST" "$sp" >> $TSV
+}
+
+active_scan() {
+	[ -f $ACT ] && kill -0 "$(cat $ACT)" 2>/dev/null
+}
+
+cmd_show() {
+	say "модем: $(family), порт $(port), фиксация: $(cat $MARK 2>/dev/null || echo нет)"
+	set -- $(serving)
+	[ -n "$1" ] && say "обслуживает: PCI $1 EARFCN $2 $3 RSRP $4 SINR $5 $6 PLMN $7 TAC $8 eNB $9 $(cells_url $7 $8 $9)" || say "обслуживающей соты нет"
+	say "соседи (PCI EARFCN RSRP):"
+	neighbours | sed 's/^/  /'
+}
+
+# частоты из соседей и обслуживающей соты: «- EARFCN RSRP», сильные первыми
+freqs() {
+	{ neighbours; serving | awk '{ print $1, $2, $4 }'; } |
+		awk '{ printf "%d %s %s\n", -$3 * 10, $2, $3 }' | sort -n | awk '!s[$2]++ { print "-", $2, $3 }'
+}
+
+# $1 — cell|freq, $2 — максимум для cell, дальше — заданные частоты для freq
+cmd_scan() {
+	mode=$1; max=${2:-12}
+	active_scan && { say "перебор уже идёт (pid $(cat $ACT))"; exit 1; }
+	[ "$(family)" = unknown ] && { say "модем не опознан"; exit 1; }
+	[ $mode = freq ] && [ "$(family)" != x20 ] && { say "перебор частот — только X20 (DW5821e, DW5829e)"; exit 1; }
+	echo $$ > $ACT
+	trap 'say "прервано — снимаю фиксацию"; PP=fin.; prog sec "Interrupted — removing the cell lock"; do_unlock; rm -f $ACT; prog done fail "Search interrupted, cell lock removed"; exit 1' INT TERM
+	q=/tmp/cell-scan.queue; done_=/tmp/cell-scan.done
+	: > $done_
+	if [ $mode = freq ]; then
+		shift 2; max=99
+		if [ -n "$1" ]; then for e in "$@"; do echo "- $e ?"; done > $q; else freqs > $q; fi
+	elif [ -n "$3" ]; then
+		shift 2; for c in "$@"; do echo "${c%:*} ${c#*:} ?"; done > $q
+	else
+		neighbours > $q
+	fi
+	set -- $(serving)
+	RUN=$(date '+%F %T'); FAM=$(family); MODE=$mode
+	[ -s $TSV ] || printf 'run\tmodel\ttarget\theld\tplmn\ttac\tpci\tearfcn\tband\tenb\trsrp\tsinr\tverdict\twl\tex\ttun\tdetails\turl\ttime\tmode\n' > $TSV
+	# колонки замера скорости (файл старого вида дополняется)
+	head -1 $TSV | grep -q "	test	" || sed -i "1s/\$/$(printf '\ttest\tdown\tdsrc\tup\ttdown\ttup')/" $TSV
+	{ echo; echo "== $RUN $FAM $mode $TEST PLMN $7 TAC $8"; } >> $LOG
+	say "== $RUN $FAM $mode $TEST"   # метка прогона: по ней страница LuCI берёт строки текущего поиска
+	prog sec "Without lock: PCI %s / EARFCN %s / %s, RSRP %s dBm" "$1" "$2" "$3" "$4"
+	PP=c0.; r=$(run_test); prog_verdict c0.res "$r"
+	line="без фиксации PCI $1 EARFCN $2 $3 eNB $9 RSRP $4 SINR $5: $r $(cells_url $7 $8 $9)"
+	say "$line"; echo "$line" >> $LOG
+	rec "без фиксации" да "$r"
+	n=0; k=0; nopen=0; case "$r" in ОТКРЫТО*) nopen=1 ;; esac
+	while [ $n -lt "$max" ]; do
+		next=$(while read p e r; do grep -qx -- "$p $e" $done_ || { echo "$p $e $r"; break; }; done < $q)
+		[ -n "$next" ] || break
+		set -- $next; pci=$1; earfcn=$2; rsrp=$3
+		echo "$pci $earfcn" >> $done_; n=$((n + 1)); k=$((k + 1)); PP=c$k.
+		[ $pci = - ] && what="EARFCN $earfcn" || what="PCI $pci EARFCN $earfcn"
+		say "[$n] $what (RSRP $rsrp): фиксирую…"
+		if [ $pci = - ]; then prog sec "Cell %s of up to %s: EARFCN %s %s, RSRP %s" $n $max $earfcn "$(band_of $earfcn | sed 's/^/B/')" "$rsrp"
+		else prog sec "Cell %s of up to %s: PCI %s / EARFCN %s %s, RSRP %s" $n $max $pci $earfcn "$(band_of $earfcn | sed 's/^/B/')" "$rsrp"; fi
+		do_lock $pci $earfcn scan || { echo "$what: модем отказал в фиксации" >> $LOG; rec "$pci $earfcn" отказ ""
+			prog fail ${PP}res "Result" "the modem refused the lock — skipping"; n=$((n - 1)); continue; }
+		prog run ${PP}reg "Registration" "waiting (up to %s s)…" $((REG_WAIT + 20))
+		sleep 20
+		if wait_reg; then
+			set -- $(serving)
+			prog ok ${PP}reg "Registration" "PCI %s / EARFCN %s / %s, RSRP %s dBm, SINR %s" "$1" "$2" "$3" "$4" "$5"
+			if [ "$1 $2" = "$pci $earfcn" ] || { [ $pci = - ] && [ "$2" = "$earfcn" ]; }; then
+				r=$(run_test)
+				# сразу после регистрации данные иногда ещё не идут — «ничего не открылось» перепроверить
+				case "$r" in НЕТ_ИНТЕРНЕТА*) prog run ${PP}res "Result" "nothing opened — retrying in %s s" 20; sleep 20; r="$(run_test) (повтор)" ;; esac
+				case "$r" in ОТКРЫТО*) nopen=$((nopen + 1)) ;; esac
+				prog_verdict ${PP}res "$r"
+				line="$what → PCI $1 $3 eNB $9 RSRP $4 SINR $5: $r $(cells_url $7 $8 $9)"; rec "$pci $earfcn" да "$r"
+			else
+				prog warn ${PP}res "Result" "not held: the network moved the modem to PCI %s / EARFCN %s / %s — not checked" "$1" "$2" "$3"
+				line="$what: не удержалась, модем на PCI $1 EARFCN $2 $3 eNB $9 RSRP $4 $(cells_url $7 $8 $9)"; rec "$pci $earfcn" нет ""
+			fi
+			# новые соседи (частоты) с этой соты — в конец очереди
+			if [ $pci = - ]; then
+				freqs | while read p e x; do grep -q -- "^- $e " $q || echo "- $e $x" >> $q; done
+			else
+				neighbours | while read p e x; do grep -q -- "^$p $e " $q || echo "$p $e $x" >> $q; done
+			fi
+		else
+			prog fail ${PP}reg "Registration" "none within %s s" $REG_WAIT; prog fail ${PP}res "Result" "no registration"
+			line="$what: нет регистрации за ${REG_WAIT} с ($(serving | awk '{print $6}'))"; rec "$pci $earfcn" нет_рег ""
+		fi
+		say "    $line"; echo "$line" >> $LOG
+	done
+	say "снимаю фиксацию…"
+	PP=fin.; prog sec "Finishing"
+	do_unlock
+	prog run fin.reg "Modem back" "waiting for registration…"
+	if wait_reg; then
+		say "вернулся: $(serving | awk '{print "PCI "$1" EARFCN "$2" "$3}')"
+		set -- $(serving); prog ok fin.reg "Modem back" "PCI %s / EARFCN %s / %s, RSRP %s dBm" "$1" "$2" "$3" "$4"
+	else
+		say "модем ещё не зарегистрировался — им займётся sim-guard"
+		prog warn fin.reg "Modem back" "not registered yet — sim-guard will take care of it"
+	fi
+	rm -f $ACT
+	say "итог в $LOG"
+	prog done $([ $nopen -gt 0 ] && echo ok || echo warn) "Cells checked: %s; without restrictions: %s (including the current one without lock)" $n $nopen
+}
+
+# проверка текущей соты (кнопка «Проверить сайты»): $1 = --speed — и скорость
+cmd_test() {
+	set -- "$1" $(serving)
+	prog sec "Current cell"
+	if [ -n "$2" ]; then prog ok cell "Cell" "PCI %s / EARFCN %s / %s, RSRP %s dBm, SINR %s, %s" "$2" "$3" "$4" "$5" "$6" "$7"
+	else prog warn cell "Cell" "the modem is not on a cell now"; fi
+	prog sec "Check"
+	if [ "$1" = --speed ]; then r=$(check_speed); else r=$(check); fi
+	verdict_vars "$r"; prog done $VS "$VT" $VA $VB
+	echo "$r"
+}
+# ожидание регистрации после перезапуска модема (кнопки страницы), до 180 с
+cmd_wait() {
+	prog sec "Modem"
+	t=0
+	while [ $t -lt 180 ]; do
+		prog run reg "Registration" "waiting… %s s" $t
+		sleep 5; t=$((t + 5))
+		d=$(wdev)
+		case "$(serving)" in *REGISTERED*) has_ip "$d" || continue
+			set -- $(serving)
+			prog ok reg "Registration" "PCI %s / EARFCN %s / %s, RSRP %s dBm, address in %s s" "$1" "$2" "$3" "$4" $t
+			prog done ok "Modem is online: PCI %s / EARFCN %s / %s" "$1" "$2" "$3"
+			say "модем на связи: PCI $1 EARFCN $2 $3"
+			return 0 ;;
+		esac
+	done
+	prog fail reg "Registration" "none within %s s" 180
+	prog done warn "The modem did not register within 3 minutes — sim-guard will take care of it"
+	say "модем не зарегистрировался за 180 с"
+	return 1
+}
+
+# ---- предпочтительная сота ----
+# /etc/config/rf5g, секция cell: pci, earfcn, mode (off|soft|hard), fail (мин, 10), retry (мин, 60).
+# Модем держится на соте. Мягкая: нет регистрации или интернета fail минут подряд — фиксация снимается
+# (модем на любой соте), через retry минут — снова на предпочтительную. Жёсткая: фиксация не снимается
+# никогда — если соту выключат, связи не будет до смены настройки. Пример: МегаФон рядом с ГСК, ближняя
+# 429/B7 под белыми списками, дальняя 241/B1 за ней — открыта (16.12.2026).
+PS=/tmp/cell-pref
+pget() { uci -q get rf5g.cell.$1; }
+pref_health() {  # интернет через модем: хоть один ответ напрямую
+	d=$(wdev); has_ip "$d" || return 1
+	for u in https://ya.ru https://www.gosuslugi.ru https://vk.com; do
+		[ "$(probe $d $u)" != 000 ] && return 0
+	done
+	return 1
+}
+cmd_pref() {
+	mkdir -p $PS
+	pci=$(pget pci); e=$(pget earfcn); mode=$(pget mode); fail=$(pget fail); retry=$(pget retry)
+	case "$fail" in ''|*[!0-9]*) fail=10 ;; esac
+	case "$retry" in ''|*[!0-9]*) retry=60 ;; esac
+	mark=$(cat $MARK 2>/dev/null); now=$(date +%s)
+	if [ "$mode" != soft ] && [ "$mode" != hard ] || [ -z "$pci" ] || [ -z "$e" ]; then
+		case "$mark" in pref\ *) log "предпочтительная сота выключена — снимаю фиксацию"; do_unlock >/dev/null ;; esac
+		rm -f $PS/*; return 0
+	fi
+	active_scan && return 0
+	case "$mark" in manual\ *|scan\ *) return 0 ;; esac   # ручная фиксация или оборванный перебор — не наше
+	if [ "$mark" != "pref $pci $e" ]; then
+		fb=$(cat $PS/fallback 2>/dev/null)
+		if [ -n "$fb" ] && [ "$mode" = soft ] && [ $((now - fb)) -lt $((retry * 60)) ]; then return 0; fi
+		log "фиксирую предпочтительную соту PCI $pci EARFCN $e ($mode)"
+		rm -f $PS/fail $PS/fallback
+		do_lock $pci $e pref >/dev/null && echo $now > $PS/locked
+		return 0
+	fi
+	# здоров — модем именно на выбранной соте и интернет есть; сота, где он стоит, — в $PS/seen (для страницы)
+	set -- $(serving)
+	echo "$(date +%H:%M) PCI ${1:-?} EARFCN ${2:-?} ${3:-} RSRP ${4:-?}" > $PS/seen
+	if [ "$1 $2" = "$pci $e" ] && pref_health; then rm -f $PS/fail $PS/hardwarn; return 0; fi
+	since=$(cat $PS/fail 2>/dev/null); [ -n "$since" ] || { echo $now > $PS/fail; since=$now; }
+	[ "$mode" = hard ] && { [ $((now - since)) -ge $((fail * 60)) ] && [ ! -f $PS/hardwarn ] && {
+		log "жёсткая фиксация PCI $pci EARFCN $e: связи нет $(( (now - since) / 60 )) мин (сейчас PCI $1 EARFCN $2 $6), не снимаю"
+		touch $PS/hardwarn; }; return 0; }
+	if [ $((now - since)) -ge $((fail * 60)) ]; then
+		log "предпочтительная сота PCI $pci EARFCN $e: модем не на ней или без интернета $fail мин (PCI $1 EARFCN $2 $6) — снимаю фиксацию на $retry мин"
+		do_unlock >/dev/null; echo $now > $PS/fallback; rm -f $PS/fail
+	fi
+}
+cmd_pref_status() {
+	mode=$(pget mode); [ -n "$mode" ] || mode=off
+	now=$(date +%s); fb=$(cat $PS/fallback 2>/dev/null); f=$(cat $PS/fail 2>/dev/null)
+	# state — код для страницы: off | locked | locked_bad МИН | fallback МИН | waiting
+	st=off
+	[ "$mode" = off ] || {
+		case "$(cat $MARK 2>/dev/null)" in
+			"pref $(pget pci) $(pget earfcn)") st=locked; [ -n "$f" ] && st="locked_bad $(( (now - f) / 60 ))" ;;
+			*) [ -n "$fb" ] && st="fallback $(( ($(pget retry || echo 60) * 60 - (now - fb)) / 60 ))" || st=waiting ;;
+		esac; }
+	echo "mode=$mode pci=$(pget pci) earfcn=$(pget earfcn) fail=$(pget fail) retry=$(pget retry)"
+	echo "state=$st"
+	echo "seen=$(cat $PS/seen 2>/dev/null)"
+}
+
+case "$1" in
+	''|show) cmd_show ;;
+	pref) cmd_pref ;;
+	pref-status) cmd_pref_status ;;
+	test) cmd_test "$2" ;;
+	wait) cmd_wait ;;
+	scan) shift; [ "$1" = --speed ] && { TEST=speed; shift; }; cmd_scan cell "$@" ;;
+	scan-freq) shift; [ "$1" = --speed ] && { TEST=speed; shift; }; cmd_scan freq 99 "$@" ;;
+	lock) do_lock "$2" "$3" manual && say "зафиксировано, модем перезапускается" ;;
+	lock-freq) do_lock - "$2" manual && say "частота зафиксирована, модем перезапускается" ;;
+	unlock) prog sec "Removing the cell lock"; do_unlock && say "фиксация снята, модем перезапускается" ;;
+	*) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

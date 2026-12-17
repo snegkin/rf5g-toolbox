@@ -1,0 +1,438 @@
+// rpcd-плагин страницы «Службы → RF5G Toolbox» (/usr/share/rpcd/ucode/luci.rf5g).
+// Вся логика — в скриптах роутера (cell-scan, sim-guard, rf5g-update); здесь только узкий набор
+// команд с проверкой аргументов. Долгое (проверка сайтов, перезапуск модема, подписки) — фоновые
+// задания: вывод в /tmp/rf5g-ui/<имя>.out, ход — по pid. Перебор сот пишет как при запуске
+// из консоли: /tmp/cell-scan.out, /tmp/cell-scan.active, /root/cell-scan.tsv.
+
+'use strict';
+
+import { readfile, writefile, mkdir, stat, popen, lsdir } from 'fs';
+import { cursor } from 'uci';
+
+const JOBS = '/tmp/rf5g-ui';
+const API = 'http://127.0.0.1:9090';
+const GROUPS = [ 'auto', 'whitelist', 'regular', 'direct' ];
+const JOB_CMDS = {
+	test: '/usr/bin/cell-scan test',
+	test_speed: '/usr/bin/cell-scan test --speed',
+	modem_reset: '/usr/bin/sim-guard power luci; /usr/bin/cell-scan wait',
+	subs_update: '/usr/bin/rf5g-update',
+	unlock: '/usr/bin/cell-scan unlock && /usr/bin/cell-scan wait',
+	// обновление из релизов GitHub: проверка (JSON в выводе; при белых списках — через туннель, до минуты) и установка
+	upgrade_check: '/usr/bin/rf5g-upgrade check',
+	upgrade: '/usr/bin/rf5g-upgrade install',
+	sub_test: null   // команда с аргументом — см. job_start
+};
+
+// ---- подписки: /etc/rf5g/subs.d/<имя>.conf (формат /usr/share/rf5g/sub.conf.example, читается sh) ----
+const SUBS = '/etc/rf5g/subs.d', CACHE = '/etc/rf5g/cache';
+const SUB_KEYS = [ 'SUB_URL', 'UA', 'HWID', 'DEV_OS', 'VER_OS', 'MODEL', 'LOCALE', 'PREFIX', 'ENABLED' ];
+const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
+function sub_read(name) {
+	let t = readfile(`${SUBS}/${name}.conf`);
+	if (t == null) return null;
+	let r = { name, ENABLED: '1' };
+	for (let l in split(t, '\n')) {
+		let m = match(l, /^([A-Z_]+)='([^']*)'\s*$/) ?? match(l, /^([A-Z_]+)="([^"]*)"\s*$/) ?? match(l, /^([A-Z_]+)=([^ #]*)\s*$/);
+		if (m && (m[1] in SUB_KEYS)) r[m[1]] = m[2];
+	}
+	return r;
+}
+
+function sub_write(name, r) {
+	let out = '# /etc/rf5g/subs.d/' + name + '.conf — подписка Happ (страница LuCI «Службы → RF5G Toolbox»)\n';
+	for (let k in SUB_KEYS)
+		if (r[k] != null && r[k] != '') out += `${k}='${r[k]}'\n`;
+	let tmp = `${SUBS}/.${name}.conf.tmp`;
+	writefile(tmp, out);
+	system(`chmod 600 ${tmp} && mv ${tmp} ${SUBS}/${name}.conf`);
+}
+
+// ошибка для страницы: английский шаблон с %s и параметры — страница переводит (po) и подставляет
+function err(tpl, args) { return { error: tpl, args: args ?? [] }; }
+
+// значения уходят в sh в одинарных кавычках: без кавычек, обратной косой, перевода строки
+function sub_check(r) {
+	for (let k in SUB_KEYS) {
+		let v = r[k] ?? '';
+		if (match(v, /['\\[:cntrl:]]/)) return err('%s: invalid characters', [ k ]);
+		if (length(v) > 512) return err('%s: too long', [ k ]);
+	}
+	if (!match(r.SUB_URL ?? '', /^https?:\/\/[^ ]+$/)) return err('Subscription link must be http(s)://…');
+	for (let k in [ 'UA', 'HWID' ]) if (!length(r[k] ?? '')) return err('%s is required (device headers of the subscription)', [ k ]);
+	if (!match(r.PREFIX ?? '', /^[A-Za-z0-9_-]{1,20}$/)) return err('Prefix: latin letters, digits, _ and -, up to 20 characters');
+	if (!(r.ENABLED in [ '0', '1' ])) return err('ENABLED: 0 or 1');
+	return null;
+}
+
+function bg(cmd) { system(`(${cmd}) > /dev/null 2>&1 < /dev/null &`); }
+
+// ---- расписание обновления подписок: строка cron с rf5g-update ----
+const CRON = '/etc/crontabs/root';
+const HOURS = [ 0, 1, 2, 3, 4, 6, 8, 12, 24 ];
+function cron_hours() {
+	for (let l in split(readfile(CRON) ?? '', '\n')) {
+		if (!match(l, /rf5g-update/) || match(l, /^\s*#/)) continue;
+		let m = match(l, /^\S+\s+\*\/([0-9]+)\s/);
+		if (m) return +m[1];
+		if (match(l, /^\S+\s+\*\s/)) return 1;
+		return 24;
+	}
+	return 0;
+}
+function cron_set(h) {
+	let lines = filter(split(trim(readfile(CRON) ?? ''), '\n'), l => length(l) && !match(l, /rf5g-update/));
+	if (h == 1) push(lines, '41 * * * * /usr/bin/rf5g-update');
+	else if (h == 24) push(lines, '41 4 * * * /usr/bin/rf5g-update');
+	else if (h > 0) push(lines, `41 */${h} * * * /usr/bin/rf5g-update`);
+	writefile(CRON, join('\n', lines) + '\n');
+	system('/etc/init.d/cron restart >/dev/null 2>&1');
+}
+
+function sh(cmd) {
+	let p = popen(cmd, 'r');
+	if (!p) return '';
+	let out = p.read('all') ?? '';
+	p.close();
+	return out;
+}
+
+function trim(s) { return replace(s ?? '', /\s+$/, ''); }
+
+function alive(pidfile) {
+	let pid = trim(readfile(pidfile));
+	return match(pid, /^[0-9]+$/) && stat(`/proc/${pid}`) != null;
+}
+
+function api(path) {
+	let r = sh(`curl -s -m 3 ${API}${path} 2>/dev/null`);
+	try { return json(r); } catch (e) { return null; }
+}
+
+// модем по ModemManager: «ключ: значение» из mmcli -K
+function modem() {
+	let m = match(sh('mmcli -L 2>/dev/null'), /Modem\/([0-9]+)/);
+	if (!m) return { present: false };
+	let kv = {};
+	for (let l in split(sh(`mmcli -m ${m[1]} -K 2>/dev/null`), '\n')) {
+		let x = match(l, /^([^ ]+) *: (.*)$/);
+		if (x) kv[x[1]] = x[2];
+	}
+	return {
+		present: true,
+		model: kv['modem.generic.model'],
+		state: kv['modem.generic.state'],
+		failed: kv['modem.generic.state-failed-reason'],
+		port: kv['modem.generic.primary-port'],
+		operator: kv['modem.3gpp.operator-name'],
+		operator_code: kv['modem.3gpp.operator-code'],
+		tech: kv['modem.generic.access-technologies.value[1]'],
+		signal: kv['modem.generic.signal-quality.value']
+	};
+}
+
+function scan_state() {
+	let out = readfile('/tmp/cell-scan.out') ?? '';
+	let lines = split(trim(out), '\n');
+	return {
+		active: alive('/tmp/cell-scan.active'),
+		locked: trim(readfile('/etc/cell-scan.locked')),
+		out: join('\n', slice(lines, -40))
+	};
+}
+
+// предпочтительная сота: настройки /etc/config/rf5g (секция cell), состояние — cell-scan pref-status
+function pref() {
+	let c = cursor(); c.load('rf5g');
+	let st = '', seen = '';
+	for (let l in split(sh('/usr/bin/cell-scan pref-status 2>/dev/null'), '\n')) {
+		let m = match(l, /^state=(.*)$/);
+		if (m) st = m[1];
+		m = match(l, /^seen=(.+)$/);
+		if (m) seen = m[1];
+	}
+	return {
+		mode: c.get('rf5g', 'cell', 'mode') ?? 'off',
+		pci: c.get('rf5g', 'cell', 'pci') ?? '',
+		earfcn: c.get('rf5g', 'cell', 'earfcn') ?? '',
+		fail: c.get('rf5g', 'cell', 'fail') ?? '10',
+		retry: c.get('rf5g', 'cell', 'retry') ?? '60',
+		state: st,
+		seen
+	};
+}
+
+const methods = {
+	// быстрое: VPN, группа, модем, перебор (без AT-команд)
+	status: {
+		call: function() {
+			let sel = api('/proxies/select'), auto = api('/proxies/auto');
+			let wl = api('/proxies/whitelist'), rg = api('/proxies/regular');
+			let subs = [];
+			for (let f in (lsdir('/etc/rf5g/subs.d') ?? []))
+				if (match(f, /\.conf$/)) {
+					let n = replace(f, /\.conf$/, '');
+					let c = stat(`/etc/rf5g/cache/${n}.json`);
+					push(subs, { name: n, cached: c ? c.mtime : null });
+				}
+			let conf = stat('/etc/rf5g/config.json');
+			return {
+				vpn: {
+					running: trim(sh('/etc/init.d/rf5g running >/dev/null 2>&1 && echo yes')) == 'yes',
+					api: sel != null,
+					select: sel?.now, auto: auto?.now, whitelist: wl?.now, regular: rg?.now,
+					groups: sel?.all ?? GROUPS,
+					config_mtime: conf ? conf.mtime : null,
+					subs
+				},
+				modem: modem(),
+				pref: pref(),
+				wan: trim(sh("ip route show default | head -1 | sed -n 's/.* dev \\([^ ]*\\).*/\\1/p'")),
+				scan: scan_state(),
+				version: trim(readfile('/usr/share/rf5g/version'))
+			};
+		}
+	},
+
+	// обслуживающая сота и соседи (AT-команды; на DW5821e не опрашивать часто) — по строкам cell-scan show
+	cell: {
+		call: function() {
+			let t = trim(sh('/usr/bin/cell-scan show 2>&1')), serving = null, nb = [], m;
+			for (let l in split(t, '\n')) {
+				if (match(l, /^обслуживает: PCI /)) {
+					// «обслуживает: PCI p EARFCN e Bn RSRP r SINR s СТАТУС PLMN x TAC t eNB y url»
+					let f = split(l, / +/);
+					serving = { pci: f[2], earfcn: f[4], band: replace(f[5] ?? '', /^B/, ''), rsrp: f[7], sinr: f[9],
+						status: f[10], plmn: f[12], tac: f[14], enb: f[16], url: f[17] };
+				}
+				else if ((m = match(l, /^\s+([0-9]+) ([0-9]+) (-?[0-9.]+)$/)))
+					push(nb, { pci: m[1], earfcn: m[2], rsrp: m[3] });
+			}
+			return { text: t, serving, neighbours: nb };
+		}
+	},
+
+	pref_set: {
+		args: { mode: 'off', pci: '', earfcn: '', fail: '10', retry: '60' },
+		call: function(req) {
+			let a = req.args ?? {};
+			let mode = a.mode, pci = `${a.pci ?? ''}`, e = `${a.earfcn ?? ''}`, fail = `${a.fail ?? '10'}`, retry = `${a.retry ?? '60'}`;
+			if (!(mode in [ 'off', 'soft', 'hard' ])) return err('Mode: off, soft or hard');
+			if (mode != 'off') {
+				if (!match(pci, /^[0-9]{1,3}$/) || +pci > 503) return err('PCI 0–503');
+				if (!match(e, /^[0-9]{1,5}$/) || +e > 65535) return err('EARFCN up to 65535');
+			}
+			if (!match(fail, /^[0-9]{1,3}$/) || +fail < 3) return err('Fallback threshold — at least 3 minutes');
+			if (!match(retry, /^[0-9]{1,4}$/) || +retry < 10) return err('Retry — at least 10 minutes');
+			if (!stat('/etc/config/rf5g')) writefile('/etc/config/rf5g', '');
+			let c = cursor(); c.load('rf5g');
+			c.set('rf5g', 'cell', 'cell');
+			c.set('rf5g', 'cell', 'mode', mode);
+			c.set('rf5g', 'cell', 'pci', pci);
+			c.set('rf5g', 'cell', 'earfcn', e);
+			c.set('rf5g', 'cell', 'fail', fail);
+			c.set('rf5g', 'cell', 'retry', retry);
+			c.save('rf5g'); c.commit('rf5g');
+			// применить сразу, не дожидаясь cron (фиксация перезапускает модем — в фоне)
+			system('rm -f /tmp/cell-pref/fallback; /usr/bin/cell-scan pref > /dev/null 2>&1 < /dev/null &');
+			return { ok: true };
+		}
+	},
+
+	select: {
+		args: { group: 'auto' },
+		call: function(req) {
+			let g = req.args?.group;
+			if (!(g in GROUPS)) return err('Bad group');
+			let code = trim(sh(`curl -s -m 5 -o /dev/null -w '%{http_code}' -X PUT -d '{"name":"${g}"}' ${API}/proxies/select`));
+			return { ok: code == '204', code };
+		}
+	},
+
+	job_start: {
+		args: { name: 'test', arg: '' },
+		call: function(req) {
+			let n = req.args?.name, cmd = JOB_CMDS[n];
+			if (n == 'sub_test') {
+				let a = req.args?.arg;
+				if (!match(a ?? '', NAME_RE) || !stat(`${SUBS}/${a}.conf`)) return err('No such subscription');
+				cmd = `/usr/bin/rf5g-update --test ${a}`;
+			}
+			if (!cmd) return err('Bad job');
+			mkdir(JOBS);
+			if (alive(`${JOBS}/${n}.pid`)) return { running: true };
+			// PROGRESS=1 — скрипты пишут ход строками «@…» (окно хода на странице)
+			system(`PROGRESS=1 sh -c 'echo $$ > ${JOBS}/${n}.pid; exec sh -c "${cmd}"' > ${JOBS}/${n}.out 2>&1 < /dev/null &`);
+			return { started: true };
+		}
+	},
+
+	job_status: {
+		args: { name: 'test' },
+		call: function(req) {
+			let n = req.args?.name;
+			if (!(n in keys(JOB_CMDS))) return err('Bad job');
+			return { running: alive(`${JOBS}/${n}.pid`), out: trim(readfile(`${JOBS}/${n}.out`)) };
+		}
+	},
+
+	// перебор: mode scan|scan-freq, max — число, list — «PCI:EARFCN …» или «EARFCN …»
+	scan_start: {
+		args: { mode: 'scan', max: 12, list: '', test: 'whitelist' },
+		call: function(req) {
+			let mode = req.args?.mode, max = int(req.args?.max ?? 12), list = trim(req.args?.list ?? '');
+			let test = req.args?.test ?? 'whitelist';
+			if (mode != 'scan' && mode != 'scan-freq') return err('Bad mode');
+			if (test != 'whitelist' && test != 'speed') return err('Bad test');
+			if (!(max >= 1 && max <= 30)) return err('Bad number of cells');
+			let items = filter(split(list, /[\s,;]+/), x => length(x));
+			for (let x in items)
+				if (!match(x, mode == 'scan' ? /^[0-9]{1,3}:[0-9]{1,5}$/ : /^[0-9]{1,5}$/))
+					return err('Bad list item: %s', [ x ]);
+			if (alive('/tmp/cell-scan.active')) return { running: true };
+			let sp = test == 'speed' ? ' --speed' : '';
+			let args = mode == 'scan'
+				? (length(items) ? `scan${sp} ${max} ${join(' ', items)}` : `scan${sp} ${max}`)
+				: `scan-freq${sp} ${join(' ', items)}`;
+			system(`PROGRESS=1 /usr/bin/cell-scan ${args} > /tmp/cell-scan.out 2>&1 < /dev/null &`);
+			return { started: true };
+		}
+	},
+
+	// ---- подписки ----
+	subs_list: {
+		call: function() {
+			let list = [];
+			for (let f in sort(lsdir(SUBS) ?? [])) {
+				let m = match(f, /^([a-z0-9][a-z0-9_-]*)\.conf$/);
+				if (!m) continue;
+				let r = sub_read(m[1]), st = split(trim(readfile(`${CACHE}/${m[1]}.status`)), ' ');
+				let c = stat(`${CACHE}/${m[1]}.json`);
+				push(list, {
+					name: m[1], prefix: r.PREFIX, enabled: r.ENABLED != '0',
+					host: match(r.SUB_URL ?? '', /^[a-z]+:\/\/([^\/]+)/)?.[1],
+					status: st[0] || null, status_time: +st[1] || null, servers: +st[2] || 0,
+					status_text: join(' ', slice(st, 3)), cached: c ? c.mtime : null
+				});
+			}
+			return { subs: list, hours: cron_hours() };
+		}
+	},
+
+	sub_get: {
+		args: { name: '' },
+		call: function(req) {
+			let n = req.args?.name;
+			if (!match(n ?? '', NAME_RE)) return err('Bad name');
+			return sub_read(n) ?? err('No such subscription');
+		}
+	},
+
+	// old — прежнее имя (переименование) или пусто (новая); поля — как в conf
+	sub_save: {
+		args: { name: '', old: '', SUB_URL: '', UA: '', HWID: '', DEV_OS: '', VER_OS: '', MODEL: '', LOCALE: '', PREFIX: '', ENABLED: '1' },
+		call: function(req) {
+			let a = req.args ?? {}, n = a.name, old = a.old ?? '';
+			if (!match(n ?? '', NAME_RE)) return err('Name: lowercase latin letters, digits, _ and -, up to 32 characters');
+			if (length(old) && !match(old, NAME_RE)) return err('Bad previous name');
+			if (n != old && stat(`${SUBS}/${n}.conf`)) return err('Subscription %s already exists', [ n ]);
+			let r = {};
+			for (let k in SUB_KEYS) r[k] = trim(`${a[k] ?? ''}`);
+			if (!length(r.ENABLED)) r.ENABLED = '1';
+			let e = sub_check(r);
+			if (e) return e;
+			mkdir(SUBS);
+			sub_write(n, r);
+			if (length(old) && old != n) {
+				system(`rm -f ${SUBS}/${old}.conf ${CACHE}/${old}.status; [ -f ${CACHE}/${old}.json ] && mv ${CACHE}/${old}.json ${CACHE}/${n}.json`);
+			}
+			bg('/usr/bin/rf5g-update');
+			return { ok: true };
+		}
+	},
+
+	sub_enable: {
+		args: { name: '', enabled: true },
+		call: function(req) {
+			let n = req.args?.name, r = match(n ?? '', NAME_RE) ? sub_read(n) : null;
+			if (!r) return err('No such subscription');
+			r.ENABLED = req.args?.enabled ? '1' : '0';
+			sub_write(n, r);
+			bg('/usr/bin/rf5g-update');
+			return { ok: true };
+		}
+	},
+
+	sub_delete: {
+		args: { name: '' },
+		call: function(req) {
+			let n = req.args?.name;
+			if (!match(n ?? '', NAME_RE) || !stat(`${SUBS}/${n}.conf`)) return err('No such subscription');
+			system(`rm -f ${SUBS}/${n}.conf ${CACHE}/${n}.json ${CACHE}/${n}.status`);
+			bg('/usr/bin/rf5g-update');
+			return { ok: true };
+		}
+	},
+
+	update_get: {
+		call: function() {
+			let c = cursor(); c.load('rf5g');
+			return {
+				hours: cron_hours(),
+				timeout_direct: +(c.get('rf5g', 'update', 'timeout_direct') ?? 40),
+				timeout_tunnel: +(c.get('rf5g', 'update', 'timeout_tunnel') ?? 180),
+				via_tunnel: (c.get('rf5g', 'update', 'via_tunnel') ?? '1') == '1'
+			};
+		}
+	},
+
+	update_set: {
+		args: { hours: 6, timeout_direct: 40, timeout_tunnel: 180, via_tunnel: true },
+		call: function(req) {
+			let a = req.args ?? {}, h = int(a.hours), td = int(a.timeout_direct), tt = int(a.timeout_tunnel);
+			if (!(h in HOURS)) return err('Period: 0, 1, 2, 3, 4, 6, 8, 12 or 24 h');
+			if (!(td >= 5 && td <= 600)) return err('Direct timeout: 5–600 s');
+			if (!(tt >= 10 && tt <= 1800)) return err('Tunnel timeout: 10–1800 s');
+			if (!stat('/etc/config/rf5g')) writefile('/etc/config/rf5g', '');
+			let c = cursor(); c.load('rf5g');
+			c.set('rf5g', 'update', 'update');
+			c.set('rf5g', 'update', 'timeout_direct', `${td}`);
+			c.set('rf5g', 'update', 'timeout_tunnel', `${tt}`);
+			c.set('rf5g', 'update', 'via_tunnel', a.via_tunnel ? '1' : '0');
+			c.save('rf5g'); c.commit('rf5g');
+			cron_set(h);
+			return { ok: true };
+		}
+	},
+
+	scan_status: {
+		call: function() { return scan_state(); }
+	},
+
+	scan_stop: {
+		call: function() {
+			let pid = trim(readfile('/tmp/cell-scan.active'));
+			if (!match(pid, /^[0-9]+$/) || !stat(`/proc/${pid}`)) return { running: false };
+			system(`kill -TERM ${pid}`);
+			return { stopped: true };
+		}
+	},
+
+	// результаты из /root/cell-scan.tsv: строки как объекты, новые прогоны первыми
+	results: {
+		call: function() {
+			let t = readfile('/root/cell-scan.tsv');
+			if (!t) return { rows: [] };
+			let lines = split(trim(t), '\n'), head = split(lines[0], '\t'), rows = [];
+			for (let i = 1; i < length(lines); i++) {
+				let f = split(lines[i], '\t'), r = {};
+				for (let j = 0; j < length(head); j++) r[head[j]] = f[j] ?? '';
+				push(rows, r);
+			}
+			return { rows };
+		}
+	}
+};
+
+return { 'luci.rf5g': methods };

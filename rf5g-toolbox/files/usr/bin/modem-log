@@ -1,0 +1,106 @@
+#!/bin/sh
+# Журнал модема для долгих проверок стабильности (cron раз в 5 минут + hotplug USB).
+# Пишет в /root/modem.log (на флеше — переживает перезагрузку; > 1 МБ → modem.log.1).
+#   modem-log            — строка состояния (для cron)
+#   modem-log usb        — событие USB (зовёт /etc/hotplug.d/usb/90-modem-log)
+#   modem-log show [N]   — последние N строк (по умолчанию 40)
+#   modem-log stats      — сводка: перезагрузки, отвалы USB, пропуски связи
+# Поля строки состояния:
+#   dev=vid:pid#номер на шине (сменился между строками — модем переэнумеровался)
+#   mm=состояние ModemManager, tech, q=качество %, rsrp/rsrq/snr (через ModemManager или, у X55, mbimcli
+#   с earfcn/pci/cell обслуживающей вышки),
+#   if=интерфейс up/down и адрес, tun=туннель через socks sing-box (код HTTP), usberr=ошибки USB в dmesg
+
+LOG=/root/modem.log
+MAX=1048576
+
+w() {
+	[ -f $LOG ] && [ "$(wc -c < $LOG)" -gt $MAX ] && mv $LOG $LOG.1
+	echo "$(date '+%F %T') $*" >> $LOG
+}
+
+case "$1" in
+	usb)
+		# только устройства целиком, корневые хабы (1d6b) не пишем
+		[ "$DEVTYPE" = usb_device ] || exit 0
+		case "$PRODUCT" in 1d6b/*) exit 0 ;; esac
+		w "usb $ACTION ${DEVPATH##*/} product=$PRODUCT devnum=$DEVNUM"
+		exit 0 ;;
+	show) tail -n "${2:-40}" $LOG; exit 0 ;;
+	stats)
+		[ -f $LOG ] || { echo "журнала нет"; exit 0; }
+		echo "с $(head -1 $LOG | cut -c1-19) по $(tail -1 $LOG | cut -c1-19)"
+		echo "загрузок роутера: $(grep -c ' boot ' $LOG)"
+		echo "модем ушёл с USB: $(grep -c ' usb remove ' $LOG)"
+		echo "строк состояния: $(grep -c ' st ' $LOG), из них интерфейс down: $(grep ' st ' $LOG | grep -c ' if=down')," \
+			"туннель не ответил: $(grep ' st ' $LOG | grep -v ' tun=204' | grep -c ' tun=')"
+		echo "отвалы USB по часам:"
+		grep ' usb remove ' $LOG | cut -c1-13 | uniq -c | sed 's/^/  /'
+		exit 0 ;;
+esac
+
+# первая строка после загрузки
+[ -f /tmp/modem-log.boot ] || { touch /tmp/modem-log.boot; w "boot uptime=$(cut -d. -f1 /proc/uptime)s"; }
+
+# модем на шине: родитель узла cdc-wdm
+W=$(ls /sys/class/usbmisc 2>/dev/null | grep cdc-wdm | head -1)
+if [ -n "$W" ]; then
+	D=$(dirname "$(readlink -f /sys/class/usbmisc/$W/device)")
+	dev="$(cat $D/idVendor):$(cat $D/idProduct)#$(cat $D/devnum)"
+else
+	dev=none
+fi
+
+# интерфейс модема: активный у luci-app-5gmodem, иначе первый поднятый (или первый) с proto modemmanager
+# (5gmodem заводит по интерфейсу на каждый модем: modem, modem2…, старые остаются лежать)
+IF=$(uci -q get 5gmodem.@5gmodem[0].network)
+if [ -z "$IF" ]; then
+	for i in $(uci show network | sed -n "s/^network\.\([^.]*\)\.proto='modemmanager'$/\1/p"); do
+		[ -z "$IF" ] && IF=$i
+		[ "$(ifstatus $i 2>/dev/null | jsonfilter -e @.up)" = true ] && { IF=$i; break; }
+	done
+fi
+
+mm="-"; tech="-"; q="-"; sig=""
+M=$(mmcli -L 2>/dev/null | grep -o '/Modem/[0-9]*' | head -1 | cut -d/ -f3)
+if [ -n "$M" ]; then
+	K=$(mmcli -m "$M" -K 2>/dev/null)
+	mm=$(echo "$K" | sed -n 's/^modem\.generic\.state *: *//p')
+	tech=$(echo "$K" | sed -n 's/^modem\.generic\.access-technologies\.value\[1\] *: *//p')
+	q=$(echo "$K" | sed -n 's/^modem\.generic\.signal-quality\.value *: *//p')
+	S=$(mmcli -m "$M" --signal-get -K 2>/dev/null)
+	# --signal-setup НЕ вызывать: DW5821e (X20) в QMI зависал через 0–6 с после него
+	# («cdc-wdm0 no longer controllable», 16.12.2026, дважды подряд). Берём, только если опрос
+	# уже включил кто-то другой.
+	for k in rsrp rsrq snr; do
+		v=$(echo "$S" | sed -n "s/^modem\.signal\.lte\.$k *: *//p" | grep -v -- '--')
+		[ -n "$v" ] && sig="$sig $k=$v"
+	done
+	# X55 по MBIM расширенный сигнал через ModemManager не отдаёт — обслуживающая вышка из mbimcli
+	# (через mbim-proxy, ModemManager не мешает): rsrp/rsrq, earfcn (диапазон), pci, cell
+	# только для MBIM-порта: MBIM-запрос в QMI-порт модему слать нельзя
+	if [ -z "$sig" ] && [ -n "$W" ] && command -v mbimcli >/dev/null &&
+	   [ "$(basename "$(readlink /sys/class/usbmisc/$W/device/driver)")" = cdc_mbim ]; then
+		sig=$(mbimcli -p -d /dev/$W --ms-query-base-stations-info 2>/dev/null | awk '
+			/LTE Serving cell:/ { on=1; next }
+			/^Neighboring LTE/ { on=0 }
+			on && /Cell id:/ { c=$3 }
+			on && /EARFCN:/ { e=$2 }
+			on && /Physical cell id:/ { p=$4 }
+			on && /RSRP:/ { r=$2 }
+			on && /RSRQ:/ { q=$2 }
+			END { if (r != "") printf " rsrp=%s rsrq=%s earfcn=%s pci=%s cell=%s", r, q, e, p, c }')
+	fi
+fi
+
+ifs=down
+if [ -n "$IF" ] && [ "$(ifstatus $IF 2>/dev/null | jsonfilter -e @.up)" = true ]; then
+	ifs="up/$(ifstatus $IF | jsonfilter -e '@["ipv4-address"][0].address')"
+fi
+
+tun=-
+pidof sing-box >/dev/null && tun=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -x socks5h://127.0.0.1:7896 https://www.gstatic.com/generate_204)
+
+usberr=$(dmesg | grep -cE 'usb [0-9-]+:.*error|USB disconnect')
+
+w "st dev=$dev ${IF:+iface=$IF }mm=$mm tech=$tech q=$q${sig} if=$ifs tun=$tun usberr=$usberr"

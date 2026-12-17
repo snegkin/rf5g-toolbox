@@ -1,0 +1,148 @@
+#!/bin/sh
+# Режим USB модема (MBIM / QMI) AT-командами — для проверки, не зависят ли отвалы от режима.
+#   modem-mode                 — модем, текущий режим и сопутствующие настройки (только запросы)
+#   modem-mode mbim | qmi      — переключить (спросит подтверждение; -y — без вопроса), модем перезагрузится
+#   modem-mode revert          — вернуть режим, который был до последнего переключения
+#
+# Команды по моделям (режим хранится в модеме и переживает перезагрузку и смену роутера):
+#   Foxconn T99W175 / Dell DW5930e (X55): AT+USBSWITCH=90D5 — MBIM (05c6:90d5), =9025 — QMI (05c6:9025).
+#     Источник — wiki.vps-server.ru (T99W175) и ветка 4pda showtopic=1086317; проверено чтение на
+#     T99W175.F0.6.0.0.6.GC.004: ^CUSTOMER 1, +USBSWITCH 90D5, ^PCIEMODE 0.
+#     Других кодов не шлём: 9008 (QDLOADER) и 90D9 — «никогда не переводить», модем пропадёт.
+#   Foxconn T77W968 / Dell DW5821e, DW5829e (X20): MBIM и QMI — две USB-конфигурации самого модема
+#     (2 — MBIM, по умолчанию; 1 — QMI+AT). Выбирает их роутер при подключении, в модеме ничего не
+#     меняется: правило в /etc/modem-mode.conf, применяет /etc/hotplug.d/usb/30-modem-config.
+#     Источник: github.com/freedomcomedelivery/dell-dw5821e-dw5829e-esim-linux (udev/78-dell-dw5829e.rules).
+#   AT^CUSTOMER (профиль производителя: X55 0 Qualcomm, 1 Dell, 2 Telit, 14 Thales; X20 1 Dell, 2 Telit LN960)
+#     только показываем: часть значений уводит модем в циклическую перезагрузку, на T99W175 F0.6.0.0.6
+#     связка CUSTOMER=14 + USBSWITCH=00B3 не работает (4pda showtopic=1086317).
+# После переключения luci-app-5gmodem сам пересоздаёт интерфейс под новый режим (MBIM — ModemManager,
+# QMI — qmi), через 1–2 минуты. Что было до переключения — в /etc/modem-mode.prev.
+
+PREV=/etc/modem-mode.prev
+CONF=/etc/modem-mode.conf   # строки «vid:pid конфигурация» для X20
+
+die() { echo "ошибка: $*" >&2; exit 1; }
+
+# модем на шине: первое USB-устройство с узлом cdc-wdm
+W=$(ls /sys/class/usbmisc 2>/dev/null | grep cdc-wdm | head -1)
+[ -n "$W" ] || die "модем не найден (нет cdc-wdm)"
+D=$(dirname "$(readlink -f /sys/class/usbmisc/$W/device)")
+VP="$(cat $D/idVendor):$(cat $D/idProduct)"
+DRV=$(basename "$(readlink -f /sys/class/usbmisc/$W/device/driver)")
+
+# AT-порт: от luci-app-5gmodem, иначе первый ttyUSB этого модема, отвечающий на AT
+PORT=$(uci -q get 5gmodem.@5gmodem[0].at_port)
+if [ -z "$PORT" ] || [ ! -c "$PORT" ]; then
+	for t in $(ls -d $D/*/ttyUSB* 2>/dev/null | xargs -n1 basename 2>/dev/null); do PORT=/dev/$t; done
+fi
+
+at() {   # $1 — команда; ответ без эха и OK
+	[ "$NOAT" = 1 ] && return 0
+	if [ -x /usr/share/5gmodem/atcmd.sh ]; then
+		/usr/share/5gmodem/atcmd.sh "$PORT" "$1" 5 2>/dev/null
+	elif command -v sms_tool >/dev/null; then
+		sms_tool -d "$PORT" at "$1" 2>/dev/null
+	else
+		die "нет способа отправить AT (нужен luci-app-5gmodem или sms-tool)"
+	fi | tr -d '\r' | grep -v -e '^$' -e '^OK$'
+}
+
+NOAT=0
+[ -n "$PORT" ] && [ -c "$PORT" ] || { NOAT=1; PORT="нет"; }
+
+MODEL=$(at ATI | sed -n 's/^Model: *//p')
+# у Dell X20 в ATI «Model: 4116» — берём название устройства с шины
+case "$MODEL" in ''|[0-9]*) MODEL="$(cat $D/product 2>/dev/null)${MODEL:+ ($MODEL)}" ;; esac
+case "$VP:$MODEL" in
+	*:T99W175*|05c6:90d5:*|05c6:9025:*) FAM=x55 ;;
+	*:T77W968*|413c:81d7:*|413c:81e0:*|413c:81e4:*|413c:81e6:*|0489:e0b5:*) FAM=x20 ;;
+	*) FAM=unknown ;;
+esac
+
+cur_x55() { at 'AT+USBSWITCH?' | sed -n 's/^+USBSWITCH: *//p'; }
+cur_x20() { cat $D/bConfigurationValue; }
+cfgs_x20() { cat $D/bNumConfigurations; }
+
+status() {
+	echo "модем: $VP $MODEL, драйвер $DRV, AT-порт $PORT"
+	case $FAM in
+		x55)
+			c=$(cur_x55)
+			case "$c" in 90D5|90d5) m=MBIM ;; 9025) m=QMI ;; *) m="другой ($c)" ;; esac
+			echo "режим: $m (AT+USBSWITCH: $c)"
+			echo "AT^CUSTOMER: $(at 'AT^CUSTOMER?' | sed -n 's/^^CUSTOMER: *//p'), AT^PCIEMODE: $(at 'AT^PCIEMODE?' | sed -n 's/^^PCIEMODE: *//p') (0 — USB)," \
+				"QTUNER: $(at 'AT^QTUNER_ENABLE?' | sed -n 's/.*Enable: *//p'), SIM: $(at 'AT^SWITCH_SLOT?' | head -1)" ;;
+		x20)
+			c=$(cur_x20)
+			case "$c" in 2) m=MBIM ;; 1) m=QMI ;; *) m="конфигурация $c" ;; esac
+			echo "режим: $m (USB-конфигурация $c из $(cfgs_x20), драйвер $DRV)$(grep -q "^$VP " $CONF 2>/dev/null && echo ', закреплён правилом')"
+			echo "AT^CUSTOMER: $(at 'AT^CUSTOMER?' | sed -n 's/^^CUSTOMER: *//p')" ;;
+		*) echo "режим: по драйверу $DRV; модель не из известных — переключать не умею" ;;
+	esac
+}
+
+switch() {   # $1 — mbim|qmi
+	want=$1
+	case $FAM in
+		x55)
+			[ "$NOAT" = 1 ] && die "у модема нет AT-порта (ttyUSB) — переключить X55 нечем"
+			c=$(cur_x55)
+			[ -n "$c" ] || die "модем не ответил на AT+USBSWITCH? — не рискую"
+			case $want in mbim) code=90D5 ;; qmi) code=9025 ;; esac
+			[ "$(echo $c | tr a-f A-F)" = $code ] && { echo "уже $want ($code)"; exit 0; }
+			cmd="AT+USBSWITCH=$code"; prev="AT+USBSWITCH=$c" ;;
+		x20)
+			[ "$(cfgs_x20)" -ge 2 ] || die "у модема одна USB-конфигурация — переключать нечего"
+			case $want in mbim) code=2 ;; qmi) code=1 ;; esac
+			echo "модем $MODEL: USB-конфигурация $code ($want), было $(cur_x20); модем переподключится на шине"
+			[ $code = 1 ] && [ -d /usr/share/5gmodem ] && cat <<'W'
+ВНИМАНИЕ: с luci-app-5gmodem QMI не держится. При старте ModemManager успевает собрать модем
+из портов MBIM (только AT, связь через PPP), а 5gmodem, заметив это, переподключает модем на шине,
+и ядро возвращает конфигурацию по умолчанию — MBIM (проверено 16.12.2026). Выбор конфигурации
+зашит в 5gmodem (usbports.sh), настройки для него нет.
+W
+			if [ "$YES" != 1 ]; then printf "продолжить? [y/N] "; read -r a; [ "$a" = y ] || [ "$a" = Y ] || exit 1; fi
+			grep -v "^$VP " $CONF 2>/dev/null > $CONF.new; mv $CONF.new $CONF
+			[ $code = 1 ] && echo "$VP 1" >> $CONF
+			[ -s $CONF ] || rm -f $CONF
+			echo "конфигурация $(cur_x20)" > $PREV
+			echo $code > $D/bConfigurationValue || die "ядро не приняло конфигурацию $code"
+			logger -t modem-mode "$MODEL $VP: USB-конфигурация $code ($want)"
+			[ -x /usr/bin/modem-log ] && echo "$(date '+%F %T') mode $MODEL: USB-конфигурация $code ($want)" >> /root/modem.log
+			echo "готово; через 1–2 минуты: modem-mode (проверить), modem-log show"
+			exit 0 ;;
+		*) die "модель $MODEL ($VP) не из известных" ;;
+	esac
+	echo "модем $MODEL: $cmd (было: ${c:-?}); модем перезагрузится, связь пропадёт на 1–2 минуты"
+	if [ "$YES" != 1 ]; then
+		printf "продолжить? [y/N] "; read -r a; [ "$a" = y ] || [ "$a" = Y ] || exit 1
+	fi
+	echo "$prev" > $PREV
+	r=$(at "$cmd"); echo "$r"
+	echo "$r" | grep -qi error && die "модем отказал; режим не менялся"
+	logger -t modem-mode "$MODEL $VP: $cmd (было $prev)"
+	[ -x /usr/bin/modem-log ] && echo "$(date '+%F %T') mode $MODEL: $cmd (было $prev)" >> /root/modem.log
+	# новая композиция применяется после перезагрузки модема
+	at 'AT+CFUN=1,1' >/dev/null || true
+	echo "готово; через 1–2 минуты: modem-mode (проверить), modem-log show"
+}
+
+YES=0
+[ "$2" = -y ] && YES=1
+case "$1" in
+	''|status) status ;;
+	mbim|qmi) switch "$1" ;;
+	revert)
+		[ -f $PREV ] || die "нет $PREV — переключений не было"
+		cmd=$(cat $PREV)
+		case "$cmd" in
+			"конфигурация 1") exec "$0" qmi -y ;;
+			"конфигурация 2") exec "$0" mbim -y ;;
+			AT+USBSWITCH=90D5|AT+USBSWITCH=90d5|AT+USBSWITCH=9025) ;;
+			*) die "в $PREV неожиданное: $cmd" ;;
+		esac
+		echo "возвращаю: $cmd"; at "$cmd"; at 'AT+CFUN=1,1' >/dev/null; rm -f $PREV ;;
+	-h|--help) sed -n '2,22p' "$0" | cut -c3- ;;
+	*) die "неизвестно: $1 (modem-mode -h)" ;;
+esac

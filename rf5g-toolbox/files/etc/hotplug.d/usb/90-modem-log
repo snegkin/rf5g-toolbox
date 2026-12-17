@@ -1,0 +1,2 @@
+# /etc/hotplug.d/usb/90-modem-log — подключение и отключение USB-устройств в /root/modem.log
+[ -x /usr/bin/modem-log ] && /usr/bin/modem-log usb

@@ -1,0 +1,9 @@
+# /etc/hotplug.d/usb/30-modem-config — USB-конфигурация модема по /etc/modem-mode.conf (modem-mode):
+# строка «vid:pid конфигурация», напр. «413c:81e4 1» — DW5829e в QMI вместо MBIM (по умолчанию 2).
+[ "$ACTION" = add ] && [ "$DEVTYPE" = usb_device ] && [ -f /etc/modem-mode.conf ] || exit 0
+_mc_vp=$(printf '%04x:%04x' "0x${PRODUCT%%/*}" "0x$(echo "$PRODUCT" | cut -d/ -f2)")
+_mc_c=$(sed -n "s/^$_mc_vp \([0-9]\)$/\1/p" /etc/modem-mode.conf | head -1)
+[ -n "$_mc_c" ] && [ "$(cat /sys$DEVPATH/bConfigurationValue 2>/dev/null)" != "$_mc_c" ] && {
+	echo "$_mc_c" > /sys$DEVPATH/bConfigurationValue
+	logger -t modem-mode "$_mc_vp: USB-конфигурация $_mc_c по /etc/modem-mode.conf"
+}

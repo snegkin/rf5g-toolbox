@@ -1,0 +1,15 @@
+{
+	"luci-app-rf5g-toolbox": {
+		"description": "RF5G Toolbox: статус, модем, перебор сот",
+		"read": {
+			"ubus": {
+				"luci.rf5g": [ "status", "cell", "job_status", "scan_status", "results", "subs_list", "sub_get", "update_get" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"luci.rf5g": [ "select", "pref_set", "sub_save", "sub_enable", "sub_delete", "update_set", "job_start", "scan_start", "scan_stop" ]
+			}
+		}
+	}
+}

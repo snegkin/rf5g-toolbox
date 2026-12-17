@@ -1,0 +1,12 @@
+# /etc/rf5g/subs.d/<имя>.conf — одна подписка Happ.
+# Заголовки должны в точности совпадать с устройством, которое уже занимает место в подписке
+# (снять их можно tools/hdrlog.py). Без HWID панель Remnawave отдаёт заглушку 0.0.0.0:1.
+SUB_URL='https://sub.example.org/XXXXXXXXXXXXXXXX'
+UA='Happ/4.13.0/Android/00000000000000000000'
+HWID='0000000000000000'
+DEV_OS='Android'
+VER_OS='13'
+MODEL='XXXXXXXXX'
+LOCALE='ru'
+# Префикс имён серверов в панели sing-box, чтобы различать подписки (B, P, ...)
+PREFIX='X'

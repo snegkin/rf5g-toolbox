@@ -1,0 +1,222 @@
+#!/bin/sh
+# Страж модема (cron раз в 2 минуты). 1) Модем завис (ModemManager его не видит или failed не из-за SIM)
+# 3 минуты подряд — перезапуск по питанию. 2) Модем застрял на пустой eSIM или «без SIM» — вернуть слот с физической
+# SIM-картой и перезапустить модем. Случай 16.12.2026: в LuCI 5gmodem случайно выбран слот eSIM без
+# профилей → ModemManager «failed: esim-without-profiles», связи нет; даже после возврата слота MM
+# остаётся в failed, пока модем не перезапустить по питанию.
+#   sim-guard          — проверка (для cron); не чаще раза в 10 минут что-то меняет
+#   sim-guard status   — слоты SIM и состояние модема
+#   sim-guard reset    — перезапустить модем сейчас (снятие VBUS / AT+CFUN=1,1); вешается на кнопку
+#   sim-guard power    — то же без защиты от дребезга и раннего старта (для cell-scan)
+#   sim-guard mm-restart — модем собран по AT (PPP) при живом MBIM → перезапустить ModemManager
+# Лог: logread -e sim-guard (и строка «guard …» в /root/modem.log, если стоит modem-log).
+
+COOLDOWN=600
+S=/tmp/sim-guard
+mkdir -p $S
+
+# ход для страницы LuCI (PROGRESS=1, stderr; формат — в cell-scan), префикс id — PROG_PP
+prog() { [ -n "$PROGRESS" ] || return 0; local IFS='	'; echo "@$*" >&2; }
+log() { logger -t sim-guard "$*"; [ -x /usr/bin/modem-log ] && echo "$(date '+%F %T') guard $*" >> /root/modem.log; echo "$*"; }
+
+W=$(ls /sys/class/usbmisc 2>/dev/null | grep cdc-wdm | head -1)
+# QMI UIM через MBIM-порт — с --device-open-mbim; на QMI-порт (modem-mode qmi) MBIM слать нельзя
+OPEN=--device-open-mbim
+[ -n "$W" ] && [ "$(basename "$(readlink /sys/class/usbmisc/$W/device/driver)")" = qmi_wwan ] && OPEN=
+M=$(mmcli -L 2>/dev/null | grep -o '/Modem/[0-9]*' | head -1 | cut -d/ -f3)
+
+# слоты: «номер<TAB>карта<TAB>активен<TAB>eUICC» по QMI UIM (через mbim-proxy, ModemManager не мешает)
+slots() {
+	[ -n "$W" ] || return
+	qmicli -p -d /dev/$W $OPEN --uim-get-slot-status 2>/dev/null | awk '
+		/Physical slot [0-9]+:/ { if (n) print n "\t" c "\t" a "\t" e; n=$3; sub(":", "", n); c=""; a=""; e="" }
+		/Card status:/ { c=$3 }
+		/Slot status:/ { a=$3 }
+		/Is eUICC:/ { e=$3 }
+		END { if (n) print n "\t" c "\t" a "\t" e }'
+}
+
+state() { mmcli -m "$M" -K 2>/dev/null | sed -n "s/^modem\.generic\.$1 *: *//p"; }
+
+if [ "$1" = status ]; then
+	[ -n "$M" ] && echo "модем: $(state state) $(state state-failed-reason | grep -v -- '--')" || echo "ModemManager модем не видит"
+	slots | awk -F'\t' '{ printf "слот %s: %s, %s, %s\n", $1, ($2=="present" ? "карта есть" : "пусто"), $3, ($4=="yes" ? "eSIM (eUICC)" : "физическая SIM") }'
+	exit 0
+fi
+
+now=$(cut -d. -f1 /proc/uptime); last=$(cat $S/last 2>/dev/null || echo -$COOLDOWN)
+
+# Настоящее снятие питания: отвязать USB-контроллер модема — его регулятор VBUS (у Cudy TR3000 usb-vbus на
+# GPIO, только boot-on) выключается, пока драйвера нет. Проверено 16.12.2026: disabled → модем с холода.
+# Порт disable (usbpower 5gmodem) питание не снимает: DW5821e после него снова зависал.
+# ModemManager и его mbim-proxy/qmi-proxy переживают перезапуск модема; со старым прокси MBIM-зонд нового
+# модема висит 45 с и ModemManager собирает модем по AT, с PPP вместо MBIM (16.12.2026, после AT+CFUN=1,1
+# и снятия VBUS). Поэтому на время перезапуска модема ModemManager останавливается, прокси снимаются.
+mm_stop() {
+	[ -x /etc/init.d/modemmanager ] || return 0
+	/etc/init.d/modemmanager stop >/dev/null 2>&1
+	killall mbim-proxy qmi-proxy 2>/dev/null
+	return 0
+}
+mm_start() { [ -x /etc/init.d/modemmanager ] && /etc/init.d/modemmanager start >/dev/null 2>&1; return 0; }
+
+vbus_cycle() {
+	local u c drv reg
+	[ -n "$W" ] || return 1
+	u=$(readlink -f /sys/class/usbmisc/$W/device | grep -o '/usb[0-9]*/' | tr -d /)
+	c=$(readlink -f /sys/bus/usb/devices/$u/..)
+	drv=$(readlink -f "$c/driver"); [ -w "$drv/unbind" ] || return 1
+	case "$(basename "$drv")" in *xhci*|*ehci*) ;; *) return 1 ;; esac
+	log "снимаю питание USB: отвязываю контроллер $(basename "$c") на 5 с"
+	prog run "${PROG_PP}usb" "USB power" "cut for %s s…" 5
+	mm_stop
+	echo "$(basename "$c")" > "$drv/unbind" || { mm_start; return 1; }
+	sleep 1
+	for reg in /sys/class/regulator/regulator.*; do
+		case "$(cat $reg/name 2>/dev/null)" in *usb*|*vbus*) log "регулятор $(cat $reg/name): $(cat $reg/state 2>/dev/null)";; esac
+	done
+	sleep 4
+	echo "$(basename "$c")" > "$drv/bind"
+	prog ok "${PROG_PP}usb" "USB power" "cut and restored"
+	prog run "${PROG_PP}mm" "ModemManager" "starting in %s s…" 5
+	sleep 5; mm_start
+	prog ok "${PROG_PP}mm" "ModemManager" "started"
+}
+
+at_reset() {
+	local p
+	p=$(uci -q get 5gmodem.@5gmodem[0].at_port)
+	[ -x /usr/share/5gmodem/reboot_modem.sh ] && [ -c "$p" ] || return 1
+	log "сбрасываю модем AT+CFUN=1,1 ($p)"
+	prog run "${PROG_PP}usb" "Modem reset" "AT+CFUN=1,1, ModemManager in %s s…" 15
+	mm_stop
+	/usr/share/5gmodem/reboot_modem.sh hard "$p" >/dev/null 2>&1
+	sleep 15; mm_start
+	prog ok "${PROG_PP}usb" "Modem reset" "AT+CFUN=1,1 done, ModemManager started"
+}
+
+# $1 — номер попытки: нечётные — снять VBUS, чётные — AT+CFUN=1,1; что недоступно — следующее по списку
+usbpower() {
+	if [ $(( ${1:-1} % 2 )) = 1 ]; then vbus_cycle || at_reset; else at_reset || vbus_cycle; fi && return 0
+	if [ -x /usr/share/5gmodem/reboot_modem.sh ]; then
+		log "перезапускаю модем через порт USB (5gmodem usbpower)"
+		/usr/share/5gmodem/reboot_modem.sh usbpower >/dev/null 2>&1
+	else
+		log "перезапускаю ModemManager"
+		/etc/init.d/modemmanager restart
+	fi
+}
+
+# перезапуск по питанию без ограничений (для cell-scan: после записи фиксации соты); AT+CFUN=1,1 — запасной
+# ModemManager собрал модем по AT (PPP), хотя порт MBIM есть: MBIM-зонд после холодного старта модема
+# иногда не дожидается ответа (45 с) — так было 16.12.2026 после снятия VBUS. Модем рабочий, но связь
+# через PPP; перезапуск ModemManager (модем уже готов) собирает его по MBIM за секунду.
+mm_on_at() {
+	[ -n "$M" ] && [ -n "$W" ] || return 1
+	[ "$(basename "$(readlink /sys/class/usbmisc/$W/device/driver)")" = cdc_mbim ] || return 1
+	mmcli -m "$M" -K 2>/dev/null | grep -q '^modem\.generic\.primary-port *: *tty'
+}
+mm_restart() {
+	log "ModemManager собрал модем без MBIM (по AT, PPP) — перезапускаю ModemManager"
+	date +%s > $S/mmfix
+	mm_stop; sleep 2; mm_start
+}
+if [ "$1" = mm-restart ]; then
+	mm_on_at && mm_restart
+	exit 0
+fi
+
+if [ "$1" = power ]; then
+	log "перезапуск модема по питанию${2:+ ($2)}"
+	[ "$2" = luci ] && prog sec "Modem restart"
+	vbus_cycle || at_reset
+	r=$?; [ $r = 0 ] || prog fail "${PROG_PP}usb" "Modem restart" "failed: neither USB power nor AT reset worked"
+	exit $r
+fi
+
+# ручной перезапуск модема (кнопка/переключатель на корпусе, см. install.sh): снять VBUS, иначе AT, иначе порт
+if [ "$1" = reset ]; then
+	up=$(cut -d. -f1 /proc/uptime)
+	[ "$up" -ge 120 ] || exit 0          # событие переключателя при загрузке — не нажатие
+	l=$(cat $S/manual 2>/dev/null || echo -60)
+	[ $((up - l)) -ge 60 ] || exit 0     # pressed+released одного движения — один перезапуск
+	echo $up > $S/manual
+	log "ручной перезапуск модема${2:+ ($2)}"
+	usbpower 1
+	exit 0
+fi
+
+# идёт перебор сот (cell-scan) — модем перезапускается нарочно, не мешать; перебор оборвался, а модем
+# остался зафиксирован на соте — снять фиксацию (иначе на объекте связь может пропасть насовсем)
+if [ -f /tmp/cell-scan.active ] && kill -0 "$(cat /tmp/cell-scan.active)" 2>/dev/null; then
+	rm -f $S/stuck; exit 0
+fi
+# пустая отметка — запись не дошла до флеша перед выключением питания; ручная (manual) и предпочтительная
+# (pref, cell-scan pref) фиксации остаются
+if [ -f /etc/cell-scan.locked ] && ! grep -q '^\(manual\|pref\) ' /etc/cell-scan.locked && [ -x /usr/bin/cell-scan ]; then
+	log "перебор сот оборвался, снимаю фиксацию соты ($(cat /etc/cell-scan.locked))"
+	/usr/bin/cell-scan unlock >/dev/null
+	exit 0
+fi
+
+if mm_on_at; then
+	lf=$(cat $S/mmfix 2>/dev/null || echo 0)
+	[ $(( $(date +%s) - lf )) -ge 300 ] && mm_restart
+	exit 0
+fi
+
+# Модем завис: узел cdc-wdm есть, ModemManager работает, а модема у него нет (после «Transaction timed
+# out → modem is unusable» он объект удаляет) или модем failed не из-за SIM. Так DW5821e ведёт себя после
+# программной перезагрузки роутера: питание USB не снимается (16.12.2026). Ждём 3 минуты подряд, затем
+# перезапуск по питанию; не чаще раза в 10 минут и не больше 5 раз за загрузку.
+st=""; why=""
+[ -n "$M" ] && { st=$(state state); why=$(state state-failed-reason); }
+stuck=0
+if [ -n "$W" ] && pidof ModemManager >/dev/null; then
+	[ -z "$M" ] && stuck=1
+	[ "$st" = failed ] && case "$why" in esim-without-profiles|sim-missing) ;; *) stuck=1 ;; esac
+fi
+if [ $stuck = 1 ]; then
+	since=$(cat $S/stuck 2>/dev/null); [ -n "$since" ] || { echo $now > $S/stuck; exit 0; }
+	[ $((now - since)) -ge 180 ] || exit 0
+	[ $((now - last)) -ge $COOLDOWN ] || exit 0
+	n=$(cat $S/stuck_n 2>/dev/null || echo 0)
+	[ "$n" -lt 5 ] || exit 0
+	echo $((n + 1)) > $S/stuck_n; echo $now > $S/last; rm -f $S/stuck
+	what="ModemManager его не видит"; [ -n "$M" ] && what="ModemManager: $st $why"
+	log "модем завис ($what) $((now - since)) с, попытка $((n + 1))/5"
+	usbpower $((n + 1))
+	exit 0
+fi
+rm -f $S/stuck
+
+[ -n "$M" ] || exit 0
+[ "$st" = failed ] || exit 0
+case "$why" in esim-without-profiles|sim-missing) ;; *) exit 0 ;; esac
+
+[ $((now - last)) -ge $COOLDOWN ] || exit 0
+echo $now > $S/last
+
+# физическая SIM с картой
+phys=$(slots | awk -F'\t' '$2=="present" && $4!="yes" { print $1; exit }')
+[ -n "$phys" ] || { log "модем failed ($why), а физической SIM с картой нет — ничего не делаю"; exit 0; }
+act=$(slots | awk -F'\t' '$3=="active" { print $1; exit }')
+
+if [ "$act" != "$phys" ]; then
+	log "модем failed ($why), активен слот ${act:-?} — переключаю на физическую SIM, слот $phys"
+	mmcli -m "$M" --set-primary-sim-slot=$phys >/dev/null 2>&1 ||
+		qmicli -p -d /dev/$W $OPEN --uim-switch-slot=$phys >/dev/null 2>&1 ||
+		log "переключить слот не удалось"
+	sleep 5
+else
+	log "модем failed ($why), хотя активна физическая SIM (слот $phys) — ModemManager не перечитал слот"
+fi
+
+# перезапуск модема: по питанию USB (5gmodem) или сбросом через ModemManager
+if [ -x /usr/share/5gmodem/reboot_modem.sh ]; then
+	usbpower
+else
+	M=$(mmcli -L 2>/dev/null | grep -o '/Modem/[0-9]*' | head -1 | cut -d/ -f3)
+	log "сбрасываю модем (mmcli --reset)"
+	mmcli -m "$M" --reset >/dev/null 2>&1 || /etc/init.d/modemmanager restart
+fi

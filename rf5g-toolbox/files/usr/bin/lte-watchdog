@@ -1,0 +1,167 @@
+#!/bin/sh
+# Сторож LTE-модема и туннеля (cron раз в 2 минуты).
+#  - модем подключён (есть /dev/cdc-wdm*), а ModemManager его не видит 2 раза подряд -> перезапуск ModemManager;
+#  - LTE опущен -> ifup; LTE не поднят или ya.ru напрямую через модем не открывается FAIL_LIMIT раз
+#    подряд -> сброс модема;
+#  - раз в SPEED_EVERY минут замер скорости напрямую (лучшая из 2 попыток); медленнее SPEED_MIN
+#    два замера подряд -> сброс модема
+#    (так зависает прошивка X55: сигнал хороший, а ~0,1 Мбит/с);
+#  - связь есть, а туннель (socks 127.0.0.1:7896) не работает TUN_LIMIT раз подряд -> перезапуск rf5g;
+#  - RESET_LIMIT сбросов подряд не помогли -> перезагрузка роутера (не раньше чем через час после старта).
+# Состояние в /tmp/lte-watchdog (после перезагрузки начинается заново). Лог: logread -e lte-watchdog
+#   lte-watchdog          — одна проверка (для cron)
+#   lte-watchdog status   — показать счётчики
+
+IFACE=lte
+DEV=wwan0
+FAIL_LIMIT=3
+TUN_LIMIT=5
+RESET_LIMIT=3
+SPEED_EVERY=15
+SPEED_MIN=50000
+SPEED_URL=https://yastatic.net/jquery/3.3.1/jquery.min.js
+CHECK_URL=https://ya.ru
+TUN_URL=https://www.gstatic.com/generate_204
+
+S=/tmp/lte-watchdog
+mkdir -p "$S"
+
+get() { cat "$S/$1" 2>/dev/null || echo 0; }
+put() { echo "$2" > "$S/$1"; }
+log() { logger -t lte-watchdog "$*"; }
+
+if [ "$1" = "status" ]; then
+	for k in nomm fail slow tun resets last_speed last_speed_check; do echo "$k=$(get $k)"; done
+	exit 0
+fi
+
+# не запускаться поверх предыдущей проверки (сброс модема идёт дольше 2 минут)
+mkdir "$S/lock" 2>/dev/null || exit 0
+# идёт перебор сот (cell-scan) — модем перезапускается нарочно
+[ -f /tmp/cell-scan.active ] && kill -0 "$(cat /tmp/cell-scan.active)" 2>/dev/null && { rmdir "$S/lock"; exit 0; }
+trap 'rmdir "$S/lock"' EXIT
+
+modem() { mmcli -L 2>/dev/null | grep -o 'Modem/[0-9]*' | head -1 | cut -d/ -f2; }
+
+reset_modem() {
+	local m resets
+	m=$(modem)
+	resets=$(($(get resets) + 1))
+	put resets $resets
+	put fail 0; put slow 0
+
+	if [ "$resets" -gt "$RESET_LIMIT" ]; then
+		up=$(cut -d. -f1 /proc/uptime)
+		if [ "$up" -gt 3600 ]; then
+			log "$((resets - 1)) modem resets did not help ($1), rebooting router"
+			reboot
+			exit 0
+		fi
+		log "modem still bad ($1), uptime ${up}s < 1h, not rebooting yet"
+	fi
+
+	if [ -z "$m" ]; then
+		log "no modem found ($1), cannot reset"
+		return
+	fi
+	log "resetting modem $m: $1 (reset #$resets)"
+	ifdown $IFACE
+	mmcli -m "$m" --reset >/dev/null 2>&1
+	# ждём, пока ModemManager снова увидит модем
+	i=0
+	while [ $i -lt 24 ]; do
+		sleep 5
+		[ -n "$(modem)" ] && break
+		i=$((i + 1))
+	done
+	sleep 10
+	ifup $IFACE
+}
+
+# --- модем в системе?
+if [ -z "$(modem)" ]; then
+	# USB-модем на месте (есть cdc-wdm), а ModemManager его не видит — после замены модема
+	# ModemManager бывает подвисает; лечится его перезапуском
+	if ls /dev/cdc-wdm* >/dev/null 2>&1; then
+		n=$(($(get nomm) + 1))
+		put nomm $n
+		[ $n = 1 ] && log "modem device present, but ModemManager sees no modem"
+		if [ $n -ge 2 ]; then
+			log "restarting ModemManager"
+			/etc/init.d/modemmanager restart
+			put nomm 0
+		fi
+	else
+		[ "$(get nomodem)" = 1 ] || log "no modem detected"
+		put nomodem 1
+	fi
+	exit 0
+fi
+put nomodem 0; put nomm 0
+
+# --- связь через модем
+up=$(ifstatus $IFACE 2>/dev/null | jsonfilter -e @.up)
+ok=0
+if [ "$up" = true ]; then
+	for i in 1 2; do
+		curl -s -m 10 -o /dev/null --interface $DEV "$CHECK_URL" && { ok=1; break; }
+		sleep 3
+	done
+fi
+
+if [ $ok = 0 ]; then
+	f=$(($(get fail) + 1))
+	put fail $f
+	[ $f = 1 ] && log "LTE check failed (up=$up)"
+	if [ $f -ge $FAIL_LIMIT ]; then
+		reset_modem "no connectivity for $f checks"
+	elif [ "$up" != true ]; then
+		# интерфейс опущен (например, модем заменили) — сначала просто поднять
+		ifup $IFACE
+	fi
+	exit 0
+fi
+[ "$(get fail)" != 0 ] && log "LTE recovered"
+put fail 0
+
+# --- скорость (зависание с хорошим сигналом)
+now=$(date +%s)
+if [ $((now - $(get last_speed_check))) -ge $((SPEED_EVERY * 60)) ]; then
+	put last_speed_check $now
+	# лучшая из двух попыток: первая медленная из-за DNS и TLS (исправный модем ~35 КБ/с, затем ~280 КБ/с;
+	# зависший X55 — 12–14 КБ/с на каждой)
+	sp=0
+	for i in 1 2; do
+		v=$(curl -s -m 20 -o /dev/null -w '%{speed_download}' --interface $DEV "$SPEED_URL" | cut -d. -f1)
+		[ "${v:-0}" -gt "$sp" ] && sp=$v
+	done
+	put last_speed "${sp:-0}"
+	if [ "${sp:-0}" -lt $SPEED_MIN ]; then
+		sl=$(($(get slow) + 1))
+		put slow $sl
+		log "slow LTE: ${sp:-0} B/s ($sl)"
+		[ $sl -ge 2 ] && { reset_modem "slow ${sp:-0} B/s"; exit 0; }
+	else
+		put slow 0
+	fi
+fi
+
+# связь в порядке — серия сбросов закончилась
+[ "$(get slow)" = 0 ] && put resets 0
+
+# --- туннель
+/etc/init.d/rf5g enabled || exit 0
+if curl -s -m 15 -o /dev/null -x socks5h://127.0.0.1:7896 "$TUN_URL"; then
+	[ "$(get tun)" != 0 ] && log "tunnel recovered"
+	put tun 0
+else
+	t=$(($(get tun) + 1))
+	put tun $t
+	[ $t = 1 ] && log "tunnel check failed"
+	if [ $t -ge $TUN_LIMIT ]; then
+		log "tunnel down for $t checks, restarting rf5g"
+		/etc/init.d/rf5g restart
+		put tun 0
+	fi
+fi
+exit 0

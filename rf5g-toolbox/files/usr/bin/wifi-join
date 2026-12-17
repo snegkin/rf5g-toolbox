@@ -1,0 +1,139 @@
+#!/bin/sh
+# Подключить роутер клиентом к Wi-Fi (интерфейс wwan, зона wan) — для установки пакетов,
+# обновления подписок, доступа по SSH из домашней сети.
+#   wifi-join SSID [ключ|-]   ключ «-» — прочитать из stdin (не светится в ps); без ключа — открытая сеть
+#   wifi-join -l              сети вокруг
+#   wifi-join -L              то же для программ: «радио<TAB>сигнал<TAB>шифрование<TAB>SSID», по SSID лучший сигнал
+#   wifi-join -d              отключить клиента (и убрать правило доступа)
+#   wifi-join -a              только обновить правило доступа под текущую сеть Wi-Fi
+# После подключения — правило межсетевого экрана «Allow-admin-wifi-join»: из ЭТОЙ сети Wi-Fi (её подсеть,
+# напр. 192.168.1.0/24) открыты SSH 22, LuCI 80/443 и панель sing-box 9090. Через LTE (другие адреса)
+# правило ничего не открывает; -d его убирает.
+# Радио выбирается по лучшему сигналу. Если за 45 с адрес не получен — настройки откатываются
+# (иначе на некоторых драйверах точка доступа на том же радио так и останется выключенной).
+# Выполнение не прерывается обрывом SSH: при перезапуске Wi-Fi сессия через Wi-Fi роутера рвётся.
+
+trap '' HUP PIPE
+BAK=/tmp/wifi-join.bak
+WAIT=45
+
+say() { echo "$*" 2>/dev/null; logger -t wifi-join "$*"; }
+die() { say "ошибка: $*"; exit 1; }
+
+radios() { uci show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"; }
+
+# интерфейс радио для сканирования (любой поднятый на нём)
+radio_if() { ubus call network.wireless status | jsonfilter -e "@.$1.interfaces[*].ifname" | head -1; }
+
+# сканирование: строки «радио<TAB>сигнал<TAB>шифрование<TAB>SSID»
+scan() {
+	for r in $(radios); do
+		i=$(radio_if $r); [ -n "$i" ] || continue
+		iwinfo "$i" scan 2>/dev/null | awk -v r=$r '
+			/ESSID:/ { s=$0; sub(/.*ESSID: "?/, "", s); sub(/"$/, "", s) }
+			/Signal:/ { q=$2 }
+			/Encryption:/ { e=$0; sub(/.*Encryption: /, "", e); printf "%s\t%s\t%s\t%s\n", r, q, e, s }'
+	done
+}
+
+sta_sections() { uci show wireless | sed -n "s/^wireless\.\([^.=]*\)\.mode='sta'$/\1/p"; }
+
+backup() { mkdir -p $BAK; for c in wireless network firewall; do cp /etc/config/$c $BAK/; done; }
+restore() {
+	for c in wireless network firewall; do cp $BAK/$c /etc/config/; done
+	/etc/init.d/network reload; /etc/init.d/firewall reload >/dev/null 2>&1
+}
+
+# правило доступа из подсети клиента Wi-Fi (секция firewall.wifi_join_admin)
+admin_rule() {
+	_ip=$(ifstatus wwan 2>/dev/null | jsonfilter -e '@["ipv4-address"][0].address')
+	_ml=$(ifstatus wwan 2>/dev/null | jsonfilter -e '@["ipv4-address"][0].mask')
+	[ -n "$_ip" ] && [ -n "$_ml" ] || { say "правило доступа: у wwan нет адреса"; return 1; }
+	eval "$(/bin/ipcalc.sh "$_ip/$_ml")"
+	uci set firewall.wifi_join_admin=rule
+	uci set firewall.wifi_join_admin.name=Allow-admin-wifi-join
+	uci set firewall.wifi_join_admin.src=wan
+	uci set firewall.wifi_join_admin.src_ip="$NETWORK/$PREFIX"
+	uci set firewall.wifi_join_admin.proto=tcp
+	uci set firewall.wifi_join_admin.dest_port='22 80 443 9090'
+	uci set firewall.wifi_join_admin.target=ACCEPT
+	uci commit firewall; /etc/init.d/firewall reload >/dev/null 2>&1
+	say "доступ из $NETWORK/$PREFIX: ssh root@$_ip, LuCI http://$_ip, панель http://$_ip:9090/ui"
+}
+admin_rule_del() {
+	uci -q get firewall.wifi_join_admin >/dev/null || return 0
+	uci delete firewall.wifi_join_admin; uci commit firewall; /etc/init.d/firewall reload >/dev/null 2>&1
+	say "правило доступа из сети Wi-Fi убрано"
+}
+
+case "$1" in
+	-a) admin_rule; exit $? ;;
+	''|-h|--help) sed -n '2,14p' "$0" | cut -c3-; exit 0 ;;
+	-l)
+		scan | sort -t "$(printf '\t')" -k2,2n | awk -F'\t' '$4!="" { printf "%-8s %5s dBm  %-28s %s\n", $1, $2, $3, $4 }'
+		exit 0 ;;
+	-L)
+		scan | sort -t "$(printf '\t')" -k2,2nr | awk -F'\t' '$4!="" && !seen[$4]++'
+		exit 0 ;;
+	-d)
+		for s in $(sta_sections); do uci set wireless.$s.disabled=1; done
+		uci commit wireless; wifi reload; say "клиент Wi-Fi отключён"; admin_rule_del; exit 0 ;;
+esac
+
+SSID=$1; KEY=$2
+[ "$KEY" = "-" ] && read -r KEY
+
+say "ищу «$SSID»…"
+best=$(scan | awk -F'\t' -v s="$SSID" '$4==s' | sort -t "$(printf '\t')" -k2,2n | tail -1)
+[ -n "$best" ] || die "сеть «$SSID» не найдена (wifi-join -l — список; радио должно быть включено)"
+R=$(echo "$best" | cut -f1); SIG=$(echo "$best" | cut -f2); ENC_RAW=$(echo "$best" | cut -f3)
+
+# iwinfo 24.10: «WPA2 PSK (CCMP)», «mixed WPA2/WPA3 PSK/SAE (CCMP)»; 25.x: «WPA PSK (CCMP)» (это WPA2),
+# «WPA PSK / WPA PSK-SHA256 / SAE (CCMP)» (смешанный WPA2/WPA3)
+case "$ENC_RAW" in
+	none*|*[Oo]pen*) ENC=none ;;
+	*PSK*SAE*|*SAE*PSK*) ENC=psk2 ;;   # смешанный WPA2/WPA3 — WPA2 надёжнее
+	*SAE*) ENC=sae ;;                    # только WPA3
+	*CCMP*|*WPA2*) ENC=psk2 ;;
+	*TKIP*) ENC=psk ;;                   # старый WPA
+	*) ENC=psk2 ;;
+esac
+[ "$ENC" != none ] && [ -z "$KEY" ] && die "сеть защищена ($ENC_RAW), нужен ключ"
+say "$R, сигнал $SIG dBm, шифрование $ENC_RAW → $ENC"
+
+backup
+
+# один клиент: старые sta удаляем, создаём свой
+for s in $(sta_sections); do uci delete wireless.$s; done
+uci set wireless.wwan_sta=wifi-iface
+uci set wireless.wwan_sta.device=$R
+uci set wireless.wwan_sta.mode=sta
+uci set wireless.wwan_sta.network=wwan
+uci set wireless.wwan_sta.ssid="$SSID"
+uci set wireless.wwan_sta.encryption=$ENC
+[ "$ENC" = none ] && uci -q delete wireless.wwan_sta.key || uci set wireless.wwan_sta.key="$KEY"
+uci set wireless.$R.disabled=0
+
+uci -q get network.wwan >/dev/null || uci set network.wwan=interface
+uci set network.wwan.proto=dhcp
+# при LTE Wi-Fi — запасной канал
+uci -q get network.lte >/dev/null && [ -z "$(uci -q get network.wwan.metric)" ] && uci set network.wwan.metric=50
+
+# зона wan: добавить wwan, если его там нет
+Z=$(uci show firewall | sed -n "s/^firewall\.\([^.=]*\)\.name='wan'$/\1/p" | head -1)
+[ -n "$Z" ] && ! uci -q get firewall.$Z.network | grep -qw wwan && uci add_list firewall.$Z.network=wwan
+
+uci commit wireless; uci commit network; uci commit firewall
+say "подключаюсь (сессия SSH через Wi-Fi роутера может оборваться)…"
+/etc/init.d/network reload; /etc/init.d/firewall reload >/dev/null 2>&1
+
+i=0
+while [ $i -lt $WAIT ]; do
+	sleep 3; i=$((i+3))
+	ip=$(ifstatus wwan 2>/dev/null | jsonfilter -e '@["ipv4-address"][0].address' 2>/dev/null)
+	[ -n "$ip" ] && { say "подключено к «$SSID»: адрес $ip"; rm -rf $BAK; admin_rule; exit 0; }
+done
+
+say "за $WAIT с адрес не получен (неверный ключ? далеко?) — возвращаю прежние настройки"
+restore
+exit 1

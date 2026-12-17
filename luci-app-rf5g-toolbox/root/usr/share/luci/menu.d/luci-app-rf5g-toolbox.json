@@ -1,0 +1,13 @@
+{
+	"admin/services/rf5g": {
+		"title": "RF5G Toolbox",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "rf5g/main"
+		},
+		"depends": {
+			"acl": [ "luci-app-rf5g-toolbox" ]
+		}
+	}
+}

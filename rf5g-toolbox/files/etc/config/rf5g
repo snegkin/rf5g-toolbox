@@ -1,0 +1,13 @@
+# RF5G Toolbox (страница LuCI «Службы → RF5G Toolbox»)
+
+# предпочтительная сота: mode off|soft|hard, pci, earfcn, fail и retry — минуты (см. cell-scan)
+config cell 'cell'
+	option mode 'off'
+	option fail '10'
+	option retry '60'
+
+# скачивание подписок: таймауты, с; via_tunnel — не скачалась напрямую, пробовать через свой туннель
+config update 'update'
+	option timeout_direct '40'
+	option timeout_tunnel '180'
+	option via_tunnel '1'
