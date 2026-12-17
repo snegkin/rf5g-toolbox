@@ -4,11 +4,12 @@
 #   wifi-join SSID [ключ|-]   ключ «-» — прочитать из stdin (не светится в ps); без ключа — открытая сеть
 #   wifi-join -l              сети вокруг
 #   wifi-join -L              то же для программ: «радио<TAB>сигнал<TAB>шифрование<TAB>SSID», по SSID лучший сигнал
-#   wifi-join -d              убрать клиента: точку Wi-Fi, интерфейс wwan и правило доступа
+#   wifi-join -d              выключить клиента и интерфейс wwan (настройки остаются), убрать правило доступа
+#   wifi-join -r              удалить клиента (с ключом сети), интерфейс wwan и правило доступа
 #   wifi-join -a              только обновить правило доступа под текущую сеть Wi-Fi
 # После подключения — правило межсетевого экрана «Allow-admin-wifi-join»: из ЭТОЙ сети Wi-Fi (её подсеть,
 # напр. 192.168.1.0/24) открыты SSH 22, LuCI 80/443 и панель sing-box 9090. Через LTE (другие адреса)
-# правило ничего не открывает; -d его убирает.
+# правило ничего не открывает; -d и -r его убирают.
 # Радио выбирается по лучшему сигналу. Если за 45 с адрес не получен — настройки откатываются
 # (иначе на некоторых драйверах точка доступа на том же радио так и останется выключенной).
 # Выполнение не прерывается обрывом SSH: при перезапуске Wi-Fi сессия через Wi-Fi роутера рвётся.
@@ -68,7 +69,7 @@ admin_rule_del() {
 
 case "$1" in
 	-a) admin_rule; exit $? ;;
-	''|-h|--help) sed -n '2,14p' "$0" | cut -c3-; exit 0 ;;
+	''|-h|--help) sed -n '2,15p' "$0" | cut -c3-; exit 0 ;;
 	-l)
 		scan | sort -t "$(printf '\t')" -k2,2n | awk -F'\t' '$4!="" { printf "%-8s %5s dBm  %-28s %s\n", $1, $2, $3, $4 }'
 		exit 0 ;;
@@ -76,15 +77,22 @@ case "$1" in
 		scan | sort -t "$(printf '\t')" -k2,2nr | awk -F'\t' '$4!="" && !seen[$4]++'
 		exit 0 ;;
 	-d)
-		# убрать целиком: точку sta (с ключом сети), интерфейс wwan и его место в зоне wan — следующий
-		# wifi-join создаёт всё заново (раньше sta только выключалась, а wwan оставался висеть)
+		# выключить, настройки (и ключ сети) остаются: точка sta и интерфейс wwan — disabled=1
+		for s in $(sta_sections); do uci set wireless.$s.disabled=1; done
+		uci -q get network.wwan >/dev/null && uci set network.wwan.disabled=1
+		uci commit wireless; uci commit network
+		/etc/init.d/network reload; wifi reload
+		say "клиент Wi-Fi и интерфейс wwan выключены"; admin_rule_del; exit 0 ;;
+	-r)
+		# удалить целиком: точку sta с ключом сети, интерфейс wwan и его место в зоне wan —
+		# следующий wifi-join создаёт всё заново
 		for s in $(sta_sections); do uci delete wireless.$s; done
 		uci -q delete network.wwan
 		Z=$(uci show firewall | sed -n "s/^firewall\.\([^.=]*\)\.name='wan'$/\1/p" | head -1)
 		[ -n "$Z" ] && uci -q del_list firewall.$Z.network=wwan
 		uci commit wireless; uci commit network; uci commit firewall
 		/etc/init.d/network reload; wifi reload; /etc/init.d/firewall reload >/dev/null 2>&1
-		say "клиент Wi-Fi и интерфейс wwan убраны"; admin_rule_del; exit 0 ;;
+		say "клиент Wi-Fi и интерфейс wwan удалены"; admin_rule_del; exit 0 ;;
 esac
 
 SSID=$1; KEY=$2
@@ -123,6 +131,7 @@ uci set wireless.$R.disabled=0
 
 uci -q get network.wwan >/dev/null || uci set network.wwan=interface
 uci set network.wwan.proto=dhcp
+uci -q delete network.wwan.disabled   # после wifi-join -d
 # при LTE Wi-Fi — запасной канал
 uci -q get network.lte >/dev/null && [ -z "$(uci -q get network.wwan.metric)" ] && uci set network.wwan.metric=50
 
