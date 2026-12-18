@@ -941,8 +941,8 @@ msgid "min"
 msgstr "мин"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:333
-msgid "min without connection, retry after"
-msgstr "мин без связи, повтор через"
+msgid "min without connection"
+msgstr "мин без связи"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:254 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:278
 msgid "modem"
@@ -1698,3 +1698,6 @@ msgstr "Продолжить"
 
 msgid "Remove lock"
 msgstr "Снять фиксацию"
+
+msgid "Retry after"
+msgstr "Повтор через"

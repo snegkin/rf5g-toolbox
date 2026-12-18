@@ -748,7 +748,9 @@ return view.extend({
 			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:stretch' }, [ this.cellBox,
 				E('button', { 'class': 'cbi-button cbi-button-action', 'title': _('Refresh neighbours (polls the modem)'), 'style': 'flex:none',
 					'click': ui.createHandlerFn(this, 'loadCell') }, '↻') ]),
-			E('p', {}, [ _('Fall back after'), ' ', this.prefFail, ' ', _('min without connection, retry after'), ' ', this.prefRetry, ' ', _('min') ]),
+			// откат и повтор — отдельными строками (в одной на телефоне поля липли друг к другу)
+			E('div', { 'class': 'rf5g-row' }, [ _('Fall back after'), this.prefFail, _('min without connection') ]),
+			E('div', { 'class': 'rf5g-row' }, [ _('Retry after'), this.prefRetry, _('min') ]),
 			E('p', {}, [ E('b', {}, _('State:')), ' ', this.prefState ]),
 			// «Сохранить» и «Снять фиксацию» в одной строке; что делает снятие — в окне подтверждения
 			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:stretch;margin-top:.8em' }, [
