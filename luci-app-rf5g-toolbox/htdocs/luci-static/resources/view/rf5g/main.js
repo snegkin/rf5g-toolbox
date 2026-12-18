@@ -885,13 +885,14 @@ return view.extend({
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('Status')),
 				this.statusBox,
-				// действия: кнопка слева, рядом — что она делает (сетка: кнопки одной ширины)
+				// действия: кнопка слева, рядом — что она делает в одну строку (не влезло — «…», целиком в подсказке),
+				// иначе двухстрочное описание раздвигает кнопки неровно
 				E('h4', {}, _('Actions')),
 				E('div', { 'style': 'display:grid;grid-template-columns:auto 1fr;gap:.5em 1em;align-items:center;margin-bottom:.5em' },
 					JOB_BUTTONS.flatMap(n => [
 						E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'width:100%;white-space:nowrap',
 							'click': ui.createHandlerFn(this, 'runJob', n) }, JOBS[n]),
-						E('span', { 'style': 'opacity:.8' }, JOB_HINT[n])
+						E('span', { 'style': 'opacity:.8;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', 'title': JOB_HINT[n] }, JOB_HINT[n])
 					])),
 				this.jobOut
 			]),
