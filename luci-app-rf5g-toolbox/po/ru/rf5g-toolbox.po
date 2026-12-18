@@ -1692,3 +1692,6 @@ msgstr "— выберите соту или введите PCI:EARFCN —"
 
 msgid "Pick a cell or enter it as PCI:EARFCN, for example 159:3400"
 msgstr "Выберите соту или введите её как PCI:EARFCN, например 159:3400"
+
+msgid "Continue"
+msgstr "Продолжить"

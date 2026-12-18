@@ -730,14 +730,12 @@ return view.extend({
 					'click': ui.createHandlerFn(this, 'loadCell') }, '↻') ]),
 			E('p', {}, [ _('Fall back after'), ' ', this.prefFail, ' ', _('min without connection, retry after'), ' ', this.prefRetry, ' ', _('min') ]),
 			E('p', {}, [ E('b', {}, _('State:')), ' ', this.prefState ]),
-			// описание «Снять фиксацию» — над кнопками; «Сохранить» и «Снять фиксацию» в одной строке
-			E('p', { 'class': 'cbi-section-descr', 'style': 'margin-top:.8em' }, [ E('b', {}, JOBS.unlock + ': '), JOB_HINT.unlock + ' ' +
-				_('The preferred cell (if on) locks the modem again within 2 minutes — switch it off first.') ]),
-			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:stretch' }, [
+			// «Сохранить» и «Снять фиксацию» в одной строке; что делает снятие — в окне подтверждения
+			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:stretch;margin-top:.8em' }, [
 				E('button', { 'class': 'cbi-button cbi-button-apply', 'style': 'flex:1 1 0;max-width:16em;min-width:0;white-space:normal',
 					'click': ui.createHandlerFn(this, 'savePref') }, _('Save')),
 				E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'flex:1 1 0;max-width:16em;min-width:0;white-space:normal',
-					'click': ui.createHandlerFn(this, 'runJob', 'unlock') }, JOBS.unlock) ])
+					'click': () => this.confirmUnlock() }, JOBS.unlock) ])
 		]);
 	},
 
@@ -777,6 +775,17 @@ return view.extend({
 			this.prefCell = cur;
 			this.drawCellPick();
 		});
+	},
+
+	confirmUnlock: function() {
+		ui.showModal(JOBS.unlock, [
+			E('p', {}, JOB_HINT.unlock),
+			E('p', {}, _('The preferred cell (if on) locks the modem again within 2 minutes — switch it off first.')),
+			E('div', { 'class': 'right' }, [
+				E('button', { 'class': 'cbi-button', 'click': () => ui.hideModal() }, _('Cancel')), ' ',
+				E('button', { 'class': 'cbi-button cbi-button-action', 'click': () => { ui.hideModal(); this.runJob('unlock'); } }, _('Continue'))
+			])
+		]);
 	},
 
 	drawCellPick: function() {
