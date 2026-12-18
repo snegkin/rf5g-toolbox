@@ -196,7 +196,7 @@ $R 'grep -q rf5g-update /etc/crontabs/root 2>/dev/null || echo "41 */6 * * * /us
 	grep -q "cell-scan pref" /etc/crontabs/root || echo "*/2 * * * * /usr/bin/cell-scan pref" >> /etc/crontabs/root
 	# сторож модема: только если есть интерфейс lte и модемом не управляет luci-app-5gmodem (у него своё здоровье связи)
 	uci -q get network.lte >/dev/null && [ ! -d /usr/share/5gmodem ] && { grep -q lte-watchdog /etc/crontabs/root || echo "*/2 * * * * /usr/bin/lte-watchdog" >> /etc/crontabs/root; }
-	# журнал модема (/root/modem.log) раз в 5 мин — если есть интерфейс модема (proto modemmanager)
+	# журнал модема (modem-log, по умолчанию в /var/log) раз в 5 мин — если есть интерфейс модема (proto modemmanager)
 	uci show network | grep -q "\.proto=.modemmanager.$" && { grep -q modem-log /etc/crontabs/root || echo "*/5 * * * * /usr/bin/modem-log" >> /etc/crontabs/root; }
 	# страж SIM: модем застрял на пустой eSIM (случайный клик в LuCI) — вернуть физическую SIM
 	uci show network | grep -q "\.proto=.modemmanager.$" && { grep -q sim-guard /etc/crontabs/root || echo "*/2 * * * * /usr/bin/sim-guard" >> /etc/crontabs/root; }
@@ -219,7 +219,7 @@ $R 'grep -q rf5g-update /etc/crontabs/root 2>/dev/null || echo "41 */6 * * * /us
 		done
 	fi
 	# сохранять при обновлении прошивки и в sysupgrade -b
-	for p in /etc/rf5g/ /usr/share/rf5g/ /usr/bin/rf5g-update /usr/bin/lte-watchdog /usr/bin/wifi-join /usr/bin/modem-log /usr/bin/sim-guard /usr/bin/cell-scan /usr/bin/modem-mode /etc/modem-mode.conf /etc/hotplug.d/usb/30-modem-config /etc/hotplug.d/usb/90-modem-log /root/modem.log /etc/init.d/rf5g \
+	for p in /etc/rf5g/ /usr/share/rf5g/ /usr/bin/rf5g-update /usr/bin/lte-watchdog /usr/bin/wifi-join /usr/bin/modem-log /usr/bin/sim-guard /usr/bin/cell-scan /usr/bin/modem-mode /etc/modem-mode.conf /etc/hotplug.d/usb/30-modem-config /etc/hotplug.d/usb/90-modem-log /etc/init.d/rf5g \
 		/etc/cell-scan.locked /etc/cell-scan.bands /root/cell-scan.tsv /root/cell-scan.log /usr/share/rpcd/ucode/luci.rf5g \
 		/usr/share/rpcd/acl.d/luci-app-rf5g-toolbox.json /usr/share/luci/menu.d/luci-app-rf5g-toolbox.json /www/luci-static/resources/view/rf5g/; do
 		grep -qxF "$p" /etc/sysupgrade.conf || echo "$p" >> /etc/sysupgrade.conf

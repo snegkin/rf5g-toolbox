@@ -42,8 +42,21 @@ if uci show network 2>/dev/null | grep -q "\.proto=.modemmanager.$"; then
 fi
 /etc/init.d/cron enable 2>/dev/null; /etc/init.d/cron restart 2>/dev/null
 
+# автообновление RF5G Toolbox (rf5g-upgrade auto): заглядывает раз в сутки, а ставит не чаще,
+# чем задано на странице (rf5g.upgrade.auto, дней; 0 — выключено)
+grep -q "rf5g-upgrade auto" $C || echo "23 5 * * * /usr/bin/rf5g-upgrade auto" >> $C
+
+# ---- журнал модема: до 1.1.1 — /root/modem.log на флеше; теперь по умолчанию в памяти (/var/log),
+# у кого журнал уже был — остаётся на флеше, в /etc/rf5g/log (переключается на странице) ----
+if [ -f /root/modem.log ] || [ -f /root/modem.log.1 ]; then
+	mkdir -p /etc/rf5g/log
+	for f in /root/modem.log /root/modem.log.1; do [ -f $f ] && mv $f /etc/rf5g/log/; done
+	uci -q get rf5g.log >/dev/null || { uci set rf5g.log=log; uci set rf5g.log.storage=flash; uci commit rf5g; }
+fi
+sed -i '\#^/root/modem.log$#d' /etc/sysupgrade.conf 2>/dev/null
+
 # ---- сохранять при обновлении прошивки: журналы и результаты поиска сот (не из пакета) ----
-for p in /root/modem.log /root/cell-scan.tsv /root/cell-scan.log /etc/modem-mode.conf /etc/cell-scan.locked /etc/cell-scan.bands; do
+for p in /etc/rf5g/log/ /root/cell-scan.tsv /root/cell-scan.log /etc/modem-mode.conf /etc/cell-scan.locked /etc/cell-scan.bands; do
 	grep -qxF "$p" /etc/sysupgrade.conf 2>/dev/null || echo "$p" >> /etc/sysupgrade.conf
 done
 

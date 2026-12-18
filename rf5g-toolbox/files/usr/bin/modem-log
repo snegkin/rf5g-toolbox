@@ -1,21 +1,39 @@
 #!/bin/sh
 # Журнал модема для долгих проверок стабильности (cron раз в 5 минут + hotplug USB).
-# Пишет в /root/modem.log (на флеше — переживает перезагрузку; > 1 МБ → modem.log.1).
+# Где хранить — uci rf5g.log.storage: ram (по умолчанию) — /var/log/modem.log, в памяти, пропадает при
+# перезагрузке; flash — /etc/rf5g/log/modem.log, переживает перезагрузку и обновление прошивки.
+# Ротация: файл больше rf5g.log.size КБ (256) → modem.log.1, старые копии сдвигаются, держится
+# rf5g.log.keep копий (1). Чужие записи (sim-guard, modem-mode) — через «modem-log add».
 #   modem-log            — строка состояния (для cron)
 #   modem-log usb        — событие USB (зовёт /etc/hotplug.d/usb/90-modem-log)
 #   modem-log show [N]   — последние N строк (по умолчанию 40)
 #   modem-log stats      — сводка: перезагрузки, отвалы USB, пропуски связи
+#   modem-log add ТЕКСТ  — дописать строку (с датой и ротацией)
+#   modem-log path       — где сейчас журнал
+#   modem-log move       — перенести журнал туда, куда указывает rf5g.log.storage (после смены настройки)
 # Поля строки состояния:
 #   dev=vid:pid#номер на шине (сменился между строками — модем переэнумеровался)
 #   mm=состояние ModemManager, tech, q=качество %, rsrp/rsrq/snr (через ModemManager или, у X55, mbimcli
 #   с earfcn/pci/cell обслуживающей вышки),
 #   if=интерфейс up/down и адрес, tun=туннель через socks xray (код HTTP), usberr=ошибки USB в dmesg
 
-LOG=/root/modem.log
-MAX=1048576
+RAM=/var/log/modem.log
+FLASH=/etc/rf5g/log/modem.log
+if [ "$(uci -q get rf5g.log.storage)" = flash ]; then LOG=$FLASH; OTHER=$RAM; else LOG=$RAM; OTHER=$FLASH; fi
+KB=$(uci -q get rf5g.log.size); case "$KB" in ''|*[!0-9]*) KB=256 ;; esac
+[ "$KB" -lt 16 ] && KB=16; [ "$KB" -gt 8192 ] && KB=8192
+KEEP=$(uci -q get rf5g.log.keep); case "$KEEP" in [1-5]) ;; *) KEEP=1 ;; esac
 
+rotate() {
+	[ -f $LOG ] && [ "$(wc -c < $LOG)" -gt $((KB * 1024)) ] || return 0
+	local i=$KEEP
+	rm -f $LOG.$i
+	while [ $i -gt 1 ]; do [ -f $LOG.$((i - 1)) ] && mv $LOG.$((i - 1)) $LOG.$i; i=$((i - 1)); done
+	mv $LOG $LOG.1
+}
 w() {
-	[ -f $LOG ] && [ "$(wc -c < $LOG)" -gt $MAX ] && mv $LOG $LOG.1
+	mkdir -p "${LOG%/*}"
+	rotate
 	echo "$(date '+%F %T') $*" >> $LOG
 }
 
@@ -26,7 +44,21 @@ case "$1" in
 		case "$PRODUCT" in 1d6b/*) exit 0 ;; esac
 		w "usb $ACTION ${DEVPATH##*/} product=$PRODUCT devnum=$DEVNUM"
 		exit 0 ;;
-	show) tail -n "${2:-40}" $LOG; exit 0 ;;
+	show) tail -n "${2:-40}" $LOG 2>/dev/null; exit 0 ;;
+	add) shift; w "$*"; exit 0 ;;
+	path) echo $LOG; exit 0 ;;
+	move)
+		# прежний журнал — в конец того, что лежит на новом месте (там записи старше), копии — если на новом месте их нет;
+		# лишние копии сверх rf5g.log.keep — удалить
+		mkdir -p "${LOG%/*}"
+		[ -f $OTHER ] && cat $OTHER >> $LOG && rm -f $OTHER
+		for f in $OTHER.*; do
+			[ -f "$f" ] || continue
+			if [ -f "$LOG.${f##*.}" ]; then rm -f "$f"; else mv "$f" "$LOG.${f##*.}"; fi
+		done
+		for f in $LOG.*; do [ -f "$f" ] && [ "${f##*.}" -gt $KEEP ] 2>/dev/null && rm -f "$f"; done
+		rotate
+		echo $LOG; exit 0 ;;
 	stats)
 		[ -f $LOG ] || { echo "журнала нет"; exit 0; }
 		echo "с $(head -1 $LOG | cut -c1-19) по $(tail -1 $LOG | cut -c1-19)"

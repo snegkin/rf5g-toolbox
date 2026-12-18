@@ -22,6 +22,8 @@ const callNetInfo = rpc.declare({ object: 'luci.rf5g', method: 'net_info' });
 const callUplinkSet = rpc.declare({ object: 'luci.rf5g', method: 'uplink_set', params: [ 'iface' ] });
 const callModemSwitch = rpc.declare({ object: 'luci.rf5g', method: 'modem_switch', params: [ 'path' ] });
 const callModemLog = rpc.declare({ object: 'luci.rf5g', method: 'modem_log', params: [ 'lines' ] });
+const callLogSet = rpc.declare({ object: 'luci.rf5g', method: 'log_set', params: [ 'storage', 'size', 'keep' ] });
+const callUpgradeAuto = rpc.declare({ object: 'luci.rf5g', method: 'upgrade_auto', params: [ 'days' ] });
 const callSubs = rpc.declare({ object: 'luci.rf5g', method: 'subs_list' });
 const callSubGet = rpc.declare({ object: 'luci.rf5g', method: 'sub_get', params: [ 'name' ] });
 const callSubSave = rpc.declare({ object: 'luci.rf5g', method: 'sub_save',
@@ -340,7 +342,7 @@ const FEATURES = [
 	_('Neighbour cell search: locks onto each cell and checks it; preferred cell with automatic fallback'),
 	_('Modem restart by USB power, SIM guard, modem log'),
 	_('Default channel and active modem selection (with luci-app-5gmodem — through it)'),
-	_('Update from GitHub releases right from this page')
+	_('Update from GitHub releases from this page or automatically, under whitelists through the tunnel')
 ];
 
 // строка журнала модема: «ГГГГ-ММ-ДД ЧЧ:ММ:СС вид остальное»; st — поля ключ=значение
@@ -592,9 +594,29 @@ return view.extend({
 		const nSel = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto', 'change': ev => { this.logN = +ev.target.value; this.loadLog(); } },
 			[ [ 300, _('last 300 lines') ], [ 2000, _('last 2000 lines') ], [ 0, _('whole file') ] ].map(([ v, t ]) =>
 				E('option', { 'value': v, 'selected': v == this.logN ? '' : null }, t)));
+		// где хранить и когда ротировать: заполняется из ответа modem_log (loadLog)
+		this.logStore = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none' }, [
+			E('option', { 'value': 'ram' }, _('in memory (lost on reboot)')),
+			E('option', { 'value': 'flash' }, _('on flash (survives reboots)')) ]);
+		this.logSize = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none' },
+			[ 64, 128, 256, 512, 1024, 2048 ].map(k => E('option', { 'value': k }, k >= 1024 ? _('%d MB').format(k / 1024) : _('%d KB').format(k))));
+		this.logKeep = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none' },
+			[ 1, 2, 3, 5 ].map(k => E('option', { 'value': k }, `${k}`)));
+		this.logPath = E('span', {});
 		return E('div', {}, [
-			E('p', { 'class': 'cbi-section-descr' }, _('modem-log writes the modem state every 5 minutes and every USB connect or disconnect ' +
-				'to /root/modem.log; the file survives reboots. Problems are highlighted: interface down, tunnel did not answer, modem left USB.')),
+			E('p', { 'class': 'cbi-section-descr' }, _('modem-log writes the modem state every 5 minutes and every USB connect or disconnect. ' +
+				'Problems are highlighted: interface down, tunnel did not answer, modem left USB.')),
+			// настройки хранения — свёрнуты над записями (снизу на телефоне до них не долистать)
+			E('details', { 'style': 'margin-bottom:.8em' }, [
+				E('summary', { 'style': 'cursor:pointer' }, [ _('Log storage'), ': ', this.logPath ]),
+				E('div', { 'style': 'margin-top:.6em' }, [
+					E('div', { 'class': 'rf5g-row' }, [ _('Keep the log:'), this.logStore ]),
+					E('div', { 'class': 'rf5g-row' }, [ _('Rotate at'), this.logSize ]),
+					E('div', { 'class': 'rf5g-row' }, [ _('Old copies to keep:'), this.logKeep ]),
+					E('p', { 'class': 'cbi-section-descr' }, _('A full file becomes modem.log.1, older copies shift and the oldest is deleted, ' +
+						'so the log never takes more than its size × (copies + 1). On flash it survives reboots and firmware upgrades; ' +
+						'switching moves the existing log.')),
+					E('button', { 'class': 'cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, 'saveLogCfg') }, _('Save')) ]) ]),
 			this.logSum,
 			E('div', { 'class': 'rf5g-row' }, [ fbtn('all', _('All')), fbtn('events', _('Events')), fbtn('bad', _('Problems')), nSel,
 				E('button', { 'class': 'cbi-button cbi-button-action', 'click': ui.createHandlerFn(this, 'loadLog') }, '↻'),
@@ -605,8 +627,30 @@ return view.extend({
 
 	loadLog: function() {
 		return callModemLog(this.logN).then(r => {
+			const c = r.cfg || {};
+			// настройки — с роутера, пока их не трогали на странице
+			if (!this.logCfgTouched && c.storage) {
+				this.logStore.value = c.storage;
+				this.logSize.value = c.size;
+				if (this.logSize.value != c.size) this.logSize.append(E('option', { 'value': c.size, 'selected': '' }, _('%d KB').format(c.size)));
+				this.logKeep.value = c.keep;
+				if (this.logKeep.value != c.keep) this.logKeep.append(E('option', { 'value': c.keep, 'selected': '' }, `${c.keep}`));
+				if (!this.logCfgBound) {
+					this.logCfgBound = true;
+					[ this.logStore, this.logSize, this.logKeep ].forEach(el => el.addEventListener('change', () => this.logCfgTouched = true));
+				}
+			}
+			if (c.storage) this.logPath.textContent = (c.storage == 'flash' ? _('on flash') : _('in memory')) +
+				', ' + (c.size >= 1024 ? _('%d MB').format(c.size / 1024) : _('%d KB').format(c.size)) + ' × ' + (c.keep + 1);
 			this.logRows = (r.lines || []).map(parseLogLine);
 			this.drawLog();
+		});
+	},
+
+	saveLogCfg: function() {
+		return callLogSet(this.logStore.value, +this.logSize.value, +this.logKeep.value).then(r => {
+			ui.addNotification(null, E('p', r.ok ? _('Log settings saved') : errText(r)), r.ok ? 'info' : 'warning');
+			if (r.ok) { this.logCfgTouched = false; return this.loadLog(); }
 		});
 	},
 
@@ -957,7 +1001,12 @@ return view.extend({
 
 	// ---- обновление RF5G Toolbox из релизов GitHub (rf5g-upgrade): проверка — фоновым заданием,
 	// при белых списках GitHub открывается только через туннель, это дольше таймаута rpc ----
-	renderUpgrade: function(ver) {
+	renderUpgrade: function(ver, u) {
+		const auto = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none',
+			'change': ev => callUpgradeAuto(+ev.target.value).then(r => ui.addNotification(null,
+				E('p', r.ok ? _('Automatic update saved') : errText(r)), r.ok ? 'info' : 'warning')) },
+			[ [ 0, _('never') ], [ 7, _('once a week') ], [ 30, _('once a month') ], [ 182, _('once every six months') ] ].map(([ d, t ]) =>
+				E('option', { 'value': d, 'selected': d == (u.auto_days || 0) ? '' : null }, t)));
 		this.upgVer = E('strong', {}, ver || '—');
 		this.upgState = E('span', {});
 		this.upgBtn = E('button', { 'class': 'cbi-button cbi-button-positive', 'style': 'display:none',
@@ -968,7 +1017,12 @@ return view.extend({
 				E('button', { 'class': 'cbi-button cbi-button-action', 'click': ui.createHandlerFn(this, 'checkUpgrade') }, _('Check for updates')), ' ',
 				this.upgBtn, ' ',
 				E('a', { 'href': RELEASES, 'target': '_blank', 'rel': 'noreferrer' }, _('Releases on GitHub ↗')) ]),
-			E('p', {}, this.upgState)
+			E('p', {}, this.upgState),
+			E('div', { 'class': 'rf5g-row' }, [ _('Update automatically:'), auto ]),
+			E('p', { 'class': 'cbi-section-descr' }, [
+				_('The router checks GitHub at night (05:23) and installs a newer release by itself; xray restarts for a few seconds. ' +
+					'Packages that are not downloaded directly go through the own tunnel.'),
+				u.auto_last ? ' ' + _('Last successful check: %s.').format(new Date(u.auto_last * 1000).toLocaleString()) : '' ])
 		]);
 	},
 
@@ -1287,7 +1341,7 @@ return view.extend({
 				E('p', {}, _('RF5G Toolbox is a set of tools for an OpenWrt router with an LTE/5G modem: a VPN for the whole LAN ' +
 					'through Happ subscriptions, including under mobile operator whitelists, and tools to find a cell where the connection works.')),
 				E('ul', { 'style': 'margin:.3em 0 1em 1.2em;list-style:disc' }, FEATURES.map(f => E('li', { 'style': 'margin:.2em 0' }, f))),
-				this.renderUpgrade(st.version)
+				this.renderUpgrade(st.version, upd)
 			])
 		]);
 		// меню вкладок встаёт перед их контейнером — нужен родитель

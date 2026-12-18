@@ -9,7 +9,7 @@
 #   sim-guard reset    — перезапустить модем сейчас (снятие VBUS / AT+CFUN=1,1); вешается на кнопку
 #   sim-guard power    — то же без защиты от дребезга и раннего старта (для cell-scan)
 #   sim-guard mm-restart — модем собран по AT (PPP) при живом MBIM → перезапустить ModemManager
-# Лог: logread -e sim-guard (и строка «guard …» в /root/modem.log, если стоит modem-log).
+# Лог: logread -e sim-guard (и строка «guard …» в журнале модема, если стоит modem-log).
 
 COOLDOWN=600
 S=/tmp/sim-guard
@@ -17,7 +17,7 @@ mkdir -p $S
 
 # ход для страницы LuCI (PROGRESS=1, stderr; формат — в cell-scan), префикс id — PROG_PP
 prog() { [ -n "$PROGRESS" ] || return 0; local IFS='	'; echo "@$*" >&2; }
-log() { logger -t sim-guard "$*"; [ -x /usr/bin/modem-log ] && echo "$(date '+%F %T') guard $*" >> /root/modem.log; echo "$*"; }
+log() { logger -t sim-guard "$*"; [ -x /usr/bin/modem-log ] && modem-log add "guard $*"; echo "$*"; }
 
 W=$(ls /sys/class/usbmisc 2>/dev/null | grep cdc-wdm | head -1)
 # QMI UIM через MBIM-порт — с --device-open-mbim; на QMI-порт (modem-mode qmi) MBIM слать нельзя

@@ -2,13 +2,17 @@
 # Обновление RF5G Toolbox из релизов GitHub (как у luci-app-5gmodem).
 #   rf5g-upgrade check    — JSON: установленная и последняя версия, есть ли обновление
 #   rf5g-upgrade install  — скачать и поставить rf5g-toolbox, luci-app-rf5g-toolbox и стоящие переводы
+#   rf5g-upgrade auto     — то же по расписанию (cron), если пора: rf5g.upgrade.auto дней (0 — выключено)
 # Релиз собирает GitHub Actions (.github/workflows/release.yml): .apk (OpenWrt 25.x), .ipk (24.10) и
 # sha256sums — файлы сверяются с ним. GitHub при белых списках закрыт напрямую — тогда через свой
-# туннель (socks 127.0.0.1:7896). С PROGRESS=1 ход — строками «@…» в stderr (окно хода на странице).
+# туннель (127.0.0.1:7896: вход socks xray понимает и HTTP-прокси). Зависимости apk/opkg качает сам —
+# не встали напрямую, повтор с http_proxy через тот же вход (только для этой команды).
+# С PROGRESS=1 ход — строками «@…» в stderr (окно хода на странице).
 REPO=snegkin/rf5g-toolbox
 API=https://api.github.com/repos/$REPO/releases/latest
 PAGE=https://github.com/$REPO/releases/latest
 SOCKS=socks5h://127.0.0.1:7896
+PROXY=http://127.0.0.1:7896
 T=/tmp/rf5g-upgrade
 
 prog() { [ -n "$PROGRESS" ] || return 0; local IFS='	'; echo "@$*" >&2; }
@@ -50,6 +54,17 @@ asset() {
 		grep -E "/$1[-_][0-9][^/]*\.$(ext)\$" | head -1
 }
 
+# pkg_install [proxy] — поставить скачанные $files; через прокси сначала обновить списки пакетов
+pkg_install() {
+	if [ "$(pm)" = apk ]; then
+		[ -n "$1" ] && apk update
+		apk add --allow-untrusted $files
+	else
+		if [ -n "$1" ] || [ -z "$(ls /var/opkg-lists 2>/dev/null)" ]; then opkg update; fi
+		opkg install $files
+	fi
+}
+
 case "$1" in
 check)
 	CUR=$(installed_ver)
@@ -61,6 +76,21 @@ check)
 	avail=false; { [ -z "$CUR" ] || ver_gt "$LATEST" "$CUR"; } && avail=true
 	printf '{"ok":true,"pm":%s,"current":%s,"latest":%s,"update_available":%s,"release_url":%s}\n' \
 		"$(jstr "$(pm)")" "$(jstr "$CUR")" "$(jstr "$LATEST")" $avail "$(jstr "$PAGE")"
+	;;
+auto)
+	# автообновление (cron раз в сутки): rf5g.upgrade.auto — дней между проверками, 0 — выключено.
+	# Отметка о проверке — только когда она удалась (нет новой версии или новая встала), иначе завтра снова
+	D=$(uci -q get rf5g.upgrade.auto); case "$D" in ''|0|*[!0-9]*) exit 0 ;; esac
+	ST=/etc/rf5g/upgrade.last; now=$(date +%s); last=$(cat $ST 2>/dev/null)
+	case "$last" in ''|*[!0-9]*) last=0 ;; esac
+	[ $((now - last)) -lt $((D * 86400 - 3600)) ] && exit 0
+	CUR=$(installed_ver)
+	release || { say "автообновление: GitHub недоступен (напрямую и через туннель)"; exit 1; }
+	if [ -n "$CUR" ] && ver_gt "$LATEST" "$CUR"; then
+		say "автообновление: $CUR → $LATEST"
+		"$0" install || exit 1
+	fi
+	echo $now > $ST
 	;;
 install)
 	prog sec "Update RF5G Toolbox"
@@ -97,9 +127,13 @@ install)
 	prog ok sum "Checksums" "match"
 	prog run inst "Install" "installing…"
 	say "обновление $CUR → $LATEST:$(for f in $files; do printf ' %s' "$(basename "$f")"; done)"
-	if [ "$(pm)" = apk ]; then apk add --allow-untrusted $files > $T/install.log 2>&1
-	else opkg install $files > $T/install.log 2>&1; fi
-	r=$?
+	pkg_install > $T/install.log 2>&1; r=$?
+	if [ $r != 0 ] && /etc/init.d/rf5g running >/dev/null 2>&1; then
+		prog run inst "Install" "directly failed, via the tunnel…"
+		say "напрямую не встало — повтор через туннель"
+		http_proxy=$PROXY https_proxy=$PROXY HTTP_PROXY=$PROXY HTTPS_PROXY=$PROXY \
+			pkg_install proxy >> $T/install.log 2>&1; r=$?
+	fi
 	rm -f $files /etc/config/rf5g.apk-new /etc/config/rf5g-opkg
 	if [ $r = 0 ] && [ "$(installed_ver)" = "$LATEST" ]; then
 		prog ok inst "Install" "installed"
@@ -113,5 +147,5 @@ install)
 	fi
 	;;
 *)
-	sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+	sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

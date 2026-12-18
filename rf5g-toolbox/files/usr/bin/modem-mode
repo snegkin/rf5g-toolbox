@@ -109,7 +109,7 @@ W
 			echo "конфигурация $(cur_x20)" > $PREV
 			echo $code > $D/bConfigurationValue || die "ядро не приняло конфигурацию $code"
 			logger -t modem-mode "$MODEL $VP: USB-конфигурация $code ($want)"
-			[ -x /usr/bin/modem-log ] && echo "$(date '+%F %T') mode $MODEL: USB-конфигурация $code ($want)" >> /root/modem.log
+			[ -x /usr/bin/modem-log ] && modem-log add "mode $MODEL: USB-конфигурация $code ($want)"
 			echo "готово; через 1–2 минуты: modem-mode (проверить), modem-log show"
 			exit 0 ;;
 		*) die "модель $MODEL ($VP) не из известных" ;;
@@ -122,7 +122,7 @@ W
 	r=$(at "$cmd"); echo "$r"
 	echo "$r" | grep -qi error && die "модем отказал; режим не менялся"
 	logger -t modem-mode "$MODEL $VP: $cmd (было $prev)"
-	[ -x /usr/bin/modem-log ] && echo "$(date '+%F %T') mode $MODEL: $cmd (было $prev)" >> /root/modem.log
+	[ -x /usr/bin/modem-log ] && modem-log add "mode $MODEL: $cmd (было $prev)"
 	# новая композиция применяется после перезагрузки модема
 	at 'AT+CFUN=1,1' >/dev/null || true
 	echo "готово; через 1–2 минуты: modem-mode (проверить), modem-log show"

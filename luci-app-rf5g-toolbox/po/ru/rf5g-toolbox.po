@@ -800,6 +800,9 @@ msgstr "напрямую ↓/↑ %s / %s, туннель ↓/↑ %s / %s Мби�
 msgid "directly"
 msgstr "напрямую"
 
+msgid "directly failed, via the tunnel…"
+msgstr "напрямую не вышло, через туннель…"
+
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:608
 msgid "directly through the modem, bypassing the tunnel. Whitelist: ya.ru, gosuslugi.ru, vk.com; outside the list: google.com, 1.1.1.1, github.com"
 msgstr "напрямую через модем, мимо туннеля. Белый список: ya.ru, gosuslugi.ru, vk.com; вне списка: google.com, 1.1.1.1, github.com"
@@ -1552,8 +1555,8 @@ msgstr "Перезапуск модема по питанию USB, страж SI
 msgid "Default channel and active modem selection (with luci-app-5gmodem — through it)"
 msgstr "Выбор канала по умолчанию и активного модема (если стоит luci-app-5gmodem — через него)"
 
-msgid "Update from GitHub releases right from this page"
-msgstr "Обновление из релизов GitHub прямо с этой страницы"
+msgid "Update from GitHub releases from this page or automatically, under whitelists through the tunnel"
+msgstr "Обновление из релизов GitHub с этой страницы или само по расписанию, при белых списках — через туннель"
 
 msgid "add"
 msgstr "добавить"
@@ -1636,9 +1639,6 @@ msgstr "последние 2000 строк"
 msgid "whole file"
 msgstr "весь файл"
 
-msgid "modem-log writes the modem state every 5 minutes and every USB connect or disconnect to /root/modem.log; the file survives reboots. Problems are highlighted: interface down, tunnel did not answer, modem left USB."
-msgstr "modem-log пишет состояние модема раз в 5 минут и каждое подключение и отключение USB в /root/modem.log; файл переживает перезагрузку. Проблемы выделены: интерфейс down, туннель не ответил, модем ушёл с USB."
-
 msgid "All"
 msgstr "Все"
 
@@ -1701,3 +1701,78 @@ msgstr "Повтор через"
 
 msgid "via the tunnel for up to"
 msgstr "Через туннель до"
+
+msgid "in memory (lost on reboot)"
+msgstr "в памяти (пропадает при перезагрузке)"
+
+msgid "on flash (survives reboots)"
+msgstr "на флеше (переживает перезагрузку)"
+
+msgid "%d MB"
+msgstr "%d МБ"
+
+msgid "%d KB"
+msgstr "%d КБ"
+
+msgid "modem-log writes the modem state every 5 minutes and every USB connect or disconnect. Problems are highlighted: interface down, tunnel did not answer, modem left USB."
+msgstr "modem-log пишет состояние модема раз в 5 минут и каждое подключение и отключение USB. Проблемы выделены: интерфейс down, туннель не ответил, модем ушёл с USB."
+
+msgid "Log storage"
+msgstr "Хранение журнала"
+
+msgid "Keep the log:"
+msgstr "Хранить журнал:"
+
+msgid "Rotate at"
+msgstr "Новый файл при"
+
+msgid "Old copies to keep:"
+msgstr "Старых копий хранить:"
+
+msgid "A full file becomes modem.log.1, older copies shift and the oldest is deleted, so the log never takes more than its size × (copies + 1). On flash it survives reboots and firmware upgrades; switching moves the existing log."
+msgstr "Заполненный файл становится modem.log.1, старые копии сдвигаются, самая старая удаляется — журнал занимает не больше размера × (копий + 1). На флеше он переживает перезагрузку и обновление прошивки; при переключении накопленный журнал переносится."
+
+msgid "Log settings saved"
+msgstr "Настройки журнала сохранены"
+
+msgid "Automatic update saved"
+msgstr "Автообновление сохранено"
+
+msgid "never"
+msgstr "никогда"
+
+msgid "once a week"
+msgstr "раз в неделю"
+
+msgid "once a month"
+msgstr "раз в месяц"
+
+msgid "once every six months"
+msgstr "раз в полгода"
+
+msgid "Update automatically:"
+msgstr "Обновлять автоматически:"
+
+msgid "The router checks GitHub at night (05:23) and installs a newer release by itself; xray restarts for a few seconds. Packages that are not downloaded directly go through the own tunnel."
+msgstr "Роутер ночью (в 05:23) проверяет GitHub и сам ставит новый выпуск; xray перезапускается на несколько секунд. Пакеты, которые не скачались напрямую, идут через свой туннель."
+
+msgid "Last successful check: %s."
+msgstr "Последняя удачная проверка: %s."
+
+msgid "Storage: ram or flash"
+msgstr "Хранение: ram или flash"
+
+msgid "Size: 16–8192 KB"
+msgstr "Размер: 16–8192 КБ"
+
+msgid "Copies: 1–5"
+msgstr "Копий: 1–5"
+
+msgid "Period: 0, 7, 30 or 182 days"
+msgstr "Период: 0, 7, 30 или 182 дня"
+
+msgid "on flash"
+msgstr "на флеше"
+
+msgid "in memory"
+msgstr "в памяти"

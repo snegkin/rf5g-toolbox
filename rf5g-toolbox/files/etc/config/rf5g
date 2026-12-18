@@ -11,3 +11,14 @@ config update 'update'
 	option timeout_direct '40'
 	option timeout_tunnel '180'
 	option via_tunnel '1'
+
+# журнал модема (modem-log): storage ram — /var/log/modem.log (пропадает при перезагрузке),
+# flash — /etc/rf5g/log/modem.log; size — КБ до ротации, keep — сколько старых копий держать
+config log 'log'
+	option storage 'ram'
+	option size '256'
+	option keep '1'
+
+# автообновление RF5G Toolbox из релизов GitHub: auto — дней между установками (0 — выключено)
+config upgrade 'upgrade'
+	option auto '0'

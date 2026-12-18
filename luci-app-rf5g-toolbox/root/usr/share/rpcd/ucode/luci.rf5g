@@ -363,17 +363,62 @@ const methods = {
 		}
 	},
 
-	// журнал модема (modem-log): последние N строк, 0 — весь файл (до 1 МБ, дальше он уходит в modem.log.1)
+	// журнал модема (modem-log): последние N строк, 0 — весь файл; где он и как ротируется
 	modem_log: {
 		args: { lines: 300 },
 		call: function(req) {
 			let n = int(req.args?.lines ?? 300);
 			if (!(n >= 0 && n <= 50000)) return err('Lines: 0–50000');
-			const LOG = '/root/modem.log';
+			let c = cursor(); c.load('rf5g');
+			let flash = c.get('rf5g', 'log', 'storage') == 'flash';
+			const LOG = flash ? '/etc/rf5g/log/modem.log' : '/var/log/modem.log';
+			let cfg = { storage: flash ? 'flash' : 'ram', path: LOG,
+				size: +(c.get('rf5g', 'log', 'size') ?? 256), keep: +(c.get('rf5g', 'log', 'keep') ?? 1) };
 			let st = stat(LOG);
-			if (!st) return { lines: [], size: 0 };
+			if (!st) return { lines: [], size: 0, cfg };
 			let t = n ? sh(`tail -n ${n} ${LOG}`) : readfile(LOG);
-			return { lines: filter(split(t ?? '', '\n'), l => length(l)), size: st.size, old: !!stat(`${LOG}.1`) };
+			return { lines: filter(split(t ?? '', '\n'), l => length(l)), size: st.size, old: !!stat(`${LOG}.1`), cfg };
+		}
+	},
+
+	// где хранить журнал модема и когда ротировать; файлы переносит modem-log move
+	log_set: {
+		args: { storage: 'ram', size: 256, keep: 1 },
+		call: function(req) {
+			let a = req.args ?? {}, kb = int(a.size), k = int(a.keep);
+			if (!(a.storage in [ 'ram', 'flash' ])) return err('Storage: ram or flash');
+			if (!(kb >= 16 && kb <= 8192)) return err('Size: 16–8192 KB');
+			if (!(k >= 1 && k <= 5)) return err('Copies: 1–5');
+			if (!stat('/etc/config/rf5g')) writefile('/etc/config/rf5g', '');
+			let c = cursor(); c.load('rf5g');
+			c.set('rf5g', 'log', 'log');
+			c.set('rf5g', 'log', 'storage', a.storage);
+			c.set('rf5g', 'log', 'size', `${kb}`);
+			c.set('rf5g', 'log', 'keep', `${k}`);
+			c.save('rf5g'); c.commit('rf5g');
+			if (stat('/usr/bin/modem-log')) sh('/usr/bin/modem-log move 2>/dev/null');
+			return { ok: true };
+		}
+	},
+
+	// автообновление RF5G Toolbox: дней между проверками (0 — выключено), ставит rf5g-upgrade auto из cron
+	upgrade_auto: {
+		args: { days: 0 },
+		call: function(req) {
+			let d = int(req.args?.days ?? 0);
+			if (!(d in [ 0, 7, 30, 182 ])) return err('Period: 0, 7, 30 or 182 days');
+			if (!stat('/etc/config/rf5g')) writefile('/etc/config/rf5g', '');
+			let c = cursor(); c.load('rf5g');
+			c.set('rf5g', 'upgrade', 'upgrade');
+			c.set('rf5g', 'upgrade', 'auto', `${d}`);
+			c.save('rf5g'); c.commit('rf5g');
+			// старые установки: строки cron могло не быть
+			let C = '/etc/crontabs/root', t = readfile(C) ?? '';
+			if (!match(t, /rf5g-upgrade auto/)) {
+				writefile(C, t + (length(t) && substr(t, -1) != '\n' ? '\n' : '') + '23 5 * * * /usr/bin/rf5g-upgrade auto\n');
+				system('/etc/init.d/cron restart >/dev/null 2>&1');
+			}
+			return { ok: true };
 		}
 	},
 
@@ -538,7 +583,10 @@ const methods = {
 				hours: cron_hours(),
 				timeout_direct: +(c.get('rf5g', 'update', 'timeout_direct') ?? 40),
 				timeout_tunnel: +(c.get('rf5g', 'update', 'timeout_tunnel') ?? 180),
-				via_tunnel: (c.get('rf5g', 'update', 'via_tunnel') ?? '1') == '1'
+				via_tunnel: (c.get('rf5g', 'update', 'via_tunnel') ?? '1') == '1',
+				// автообновление самого RF5G Toolbox (вкладка «Версия»)
+				auto_days: +(c.get('rf5g', 'upgrade', 'auto') ?? 0),
+				auto_last: int(trim(readfile('/etc/rf5g/upgrade.last') ?? '')) || null
 			};
 		}
 	},

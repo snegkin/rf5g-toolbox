@@ -31,8 +31,11 @@ mobile internet is the only option, and the operator keeps switching whitelists 
   with a mark for every step.
 - **Preferred cell**: soft (falls back to any cell when the connection is lost and retries later) or hard.
 - **Modem**: restart by cutting USB power (VBUS) or `AT+CFUN=1,1`, SIM guard (switch back to the physical
-  SIM from an empty eSIM), connection watchdog for firmware without luci-app-5gmodem, `/root/modem.log`,
-  USB mode MBIM/QMI.
+  SIM from an empty eSIM), connection watchdog for firmware without luci-app-5gmodem, modem log (in memory
+  or on flash, rotated), USB mode MBIM/QMI.
+- **Updates** from GitHub releases with a button or by themselves once a week / month / six months. Under
+  whitelists GitHub and the OpenWrt repository are reached through the own tunnel (the xray inbound
+  127.0.0.1:7896 accepts both SOCKS and HTTP).
 
 ## Tested hardware
 
@@ -72,7 +75,8 @@ Packages (the repository directory is an OpenWrt feed):
 | `cell-scan` | neighbour cells; `test [--speed]` — check the current cell; `scan [--speed] [N] [PCI:EARFCN…]`, `scan-freq` — search; `lock`/`lock-freq`/`unlock`; `pref` — preferred cell (cron). Data — `/root/cell-scan.tsv`, log — `/root/cell-scan.log` |
 | `sim-guard` | cron every 2 min: modem hung for 3 min → restart (USB power and `AT+CFUN=1,1` alternately, at most once per 10 min and 5 times per boot); empty eSIM → back to the physical SIM. `reset`, `status` |
 | `lte-watchdog` | only without luci-app-5gmodem: no connection or speed < 50 KB/s → modem reset; tunnel down → restart rf5g; no help → reboot (at most once an hour) |
-| `modem-log` | modem log `/root/modem.log` (survives reboots): `stats`, `show` |
+| `modem-log` | modem log: in memory `/var/log/modem.log` or on flash `/etc/rf5g/log/modem.log` (`rf5g.log.storage`), rotated by size; `stats`, `show`, `add`, `path` |
+| `rf5g-upgrade` | `check`, `install` — update from GitHub releases; `auto` — on schedule (cron, `rf5g.upgrade.auto` days). If a package or its dependencies do not download directly — retry through the own tunnel |
 | `modem-mode` | modem USB mode MBIM/QMI, `revert` |
 | `wifi-join` | connect the router as a Wi-Fi client (backup uplink, installing packages under whitelists) |
 
@@ -116,6 +120,7 @@ moves subscriptions, cache, settings and cron jobs to the new paths and removes 
 Since 1.1 the tunnel runs on xray instead of sing-box. The `xray-core` package (about 10 MB) comes from the
 OpenWrt repository, and under LTE whitelists downloads.openwrt.org is blocked: upgrade with the page button
 while the router has ordinary internet (Wi-Fi, wired). Otherwise the install fails and 1.0.x stays.
+Since 1.1.1 an update retries the install through the own tunnel when the repository is blocked directly.
 After the upgrade sing-box is not needed: `apk del sing-box` (or `opkg remove sing-box`) frees ~40 MB.
 On 128 MB flash sing-box and xray do not fit together — run `apk del sing-box` first, then
 `tools/install.sh` from a computer. The zashboard panel is removed; servers are picked on the LuCI page.
