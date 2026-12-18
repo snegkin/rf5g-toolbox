@@ -880,9 +880,6 @@ msgstr "откат на любую соту, возврат через %s мин
 msgid "finished"
 msgstr "завершён"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:484
-msgid "for up to"
-msgstr "до"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:589
 msgid "frequencies"
@@ -1701,3 +1698,6 @@ msgstr "Снять фиксацию"
 
 msgid "Retry after"
 msgstr "Повтор через"
+
+msgid "via the tunnel for up to"
+msgstr "Через туннель до"

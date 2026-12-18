@@ -941,9 +941,12 @@ return view.extend({
 		this.updTt = E('input', { 'class': 'cbi-input-text', 'type': 'number', 'min': 10, 'max': 1800, 'value': u.timeout_tunnel, 'style': 'width:7em;min-width:7em' });
 		this.updVia = E('input', { 'type': 'checkbox', 'checked': u.via_tunnel ? '' : null });
 		return E('div', {}, [
-			E('p', {}, [ _('Update subscriptions:'), ' ', this.updHours ]),
-			E('p', {}, [ _('Download directly for up to'), ' ', this.updTd, ' ', _('s') ]),
-			E('p', {}, [ _('Not downloaded directly —'), ' ', E('label', {}, [ this.updVia, ' ', _('via the own tunnel') ]), ' ', _('for up to'), ' ', this.updTt, ' ', _('s') ]),
+			// по строке на настройку (в одну строку на телефоне поля и переключатель липли друг к другу)
+			E('div', { 'class': 'rf5g-row' }, [ _('Update subscriptions:'), this.updHours ]),
+			E('div', { 'class': 'rf5g-row' }, [ _('Download directly for up to'), this.updTd, _('s') ]),
+			E('div', { 'class': 'rf5g-row' }, [ E('label', { 'style': 'display:inline-flex;gap:.5em;align-items:center' },
+				[ this.updVia, _('Not downloaded directly —') + ' ' + _('via the own tunnel') ]) ]),
+			E('div', { 'class': 'rf5g-row' }, [ _('via the tunnel for up to'), this.updTt, _('s') ]),
 			E('p', { 'class': 'cbi-section-descr' }, _('Under whitelists the subscription site may be blocked directly — then it is downloaded ' +
 				'through an already working bypass server (slow, hence the longer timeout). If it fails, the servers from the previous copy stay.')),
 			E('button', { 'class': 'cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, () =>
