@@ -1447,14 +1447,8 @@ msgstr "Скачать все включённые подписки и пере�
 msgid "%s ms"
 msgstr "%s мс"
 
-msgid "Groups"
-msgstr "Группы"
 
-msgid "Whitelist bypass servers"
-msgstr "Серверы обхода белых списков"
 
-msgid "Ordinary servers"
-msgstr "Обычные серверы"
 
 msgid "xray does not answer"
 msgstr "xray не отвечает"
@@ -1491,3 +1485,63 @@ msgstr "Включена — нажмите, чтобы выключить"
 
 msgid "Disabled — click to enable"
 msgstr "Выключена — нажмите, чтобы включить"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Whitelist bypass"
+msgstr "Обход белых списков"
+
+msgid "Ordinary"
+msgstr "Обычные"
+
+msgid "Without VPN"
+msgstr "Без VPN"
+
+msgid "chosen server:"
+msgstr "выбран сервер:"
+
+msgid "No servers: update subscriptions."
+msgstr "Серверов нет: обновите подписки."
+
+msgid "Type"
+msgstr "Тип"
+
+msgid "Latency"
+msgstr "Задержка"
+
+msgid "Used by group"
+msgstr "Выбран группой"
+
+msgid "Use"
+msgstr "Выбрать"
+
+msgid "whitelist bypass"
+msgstr "обход белых списков"
+
+msgid "ordinary"
+msgstr "обычный"
+
+msgid "All"
+msgstr "Все"
+
+msgid "only answering"
+msgstr "только отвечающие"
+
+msgid "sorted by latency when the list is opened or the filter changes"
+msgstr "порядок по задержке — при открытии и смене фильтра"
+
+msgid "answering / in the config"
+msgstr "отвечают / всего в конфиге"
+
+msgid "selected manually"
+msgstr "выбран вручную"
+
+msgid "traffic goes through it now"
+msgstr "трафик идёт через него сейчас"
+
+msgid "Selected"
+msgstr "Выбран"
+
+msgid "VPN servers"
+msgstr "Серверы VPN"
