@@ -18,6 +18,9 @@ const callScanStart = rpc.declare({ object: 'luci.rf5g', method: 'scan_start', p
 const callScanStop = rpc.declare({ object: 'luci.rf5g', method: 'scan_stop' });
 const callScanStatus = rpc.declare({ object: 'luci.rf5g', method: 'scan_status' });
 const callPrefSet = rpc.declare({ object: 'luci.rf5g', method: 'pref_set', params: [ 'mode', 'pci', 'earfcn', 'fail', 'retry' ] });
+const callNetInfo = rpc.declare({ object: 'luci.rf5g', method: 'net_info' });
+const callUplinkSet = rpc.declare({ object: 'luci.rf5g', method: 'uplink_set', params: [ 'iface' ] });
+const callModemSwitch = rpc.declare({ object: 'luci.rf5g', method: 'modem_switch', params: [ 'path' ] });
 const callSubs = rpc.declare({ object: 'luci.rf5g', method: 'subs_list' });
 const callSubGet = rpc.declare({ object: 'luci.rf5g', method: 'sub_get', params: [ 'name' ] });
 const callSubSave = rpc.declare({ object: 'luci.rf5g', method: 'sub_save',
@@ -307,6 +310,30 @@ function prefStateText(p) {
 	return t + (p?.seen ? `; ${_('modem')}: ${p.seen}` : '');
 }
 
+// переход на вкладку страницы (ссылки из «Состояния»)
+function goTab(name) {
+	const a = document.querySelector(`.rf5g-page .cbi-tabmenu li[data-tab="${name}"] a`);
+	if (a) { a.click(); a.scrollIntoView({ block: 'nearest' }); }
+}
+function tabLink(name, content) {
+	return E('a', { 'href': '#', 'click': ev => { ev.preventDefault(); goTab(name); } }, content);
+}
+// канал в списке «Канал по умолчанию»: название (SSID, оператор) и вид
+function uplinkTitle(u) {
+	const kind = { modem: _('modem'), wifi: 'Wi-Fi', wan: 'WAN' }[u.type] || u.type || '';
+	return `${u.label || u.iface}${kind ? ` — ${kind}` : ''}${u.health && u.health != 'up' ? ` (${_('no connection')})` : ''}`;
+}
+const FEATURES = [
+	_('VPN for every LAN device through Happ subscriptions (xray): the servers work as in the Happ app, including whitelist bypass servers'),
+	_('Server groups with automatic choice of the fastest server, or any server picked by hand'),
+	_('Subscriptions: add, check, switch on and off, scheduled update — directly or through the own tunnel'),
+	_('Cell check: which sites open directly through the modem and through the tunnel, plus speed'),
+	_('Neighbour cell search: locks onto each cell and checks it; preferred cell with automatic fallback'),
+	_('Modem restart by USB power, SIM guard, modem log'),
+	_('Default channel and active modem selection (with luci-app-5gmodem — through it)'),
+	_('Update from GitHub releases right from this page')
+];
+
 function row(title, value) {
 	return [ E('div', { 'class': 'k' }, title), E('div', { 'class': 'v' }, value) ];
 }
@@ -318,7 +345,7 @@ return view.extend({
 
 	// ---- состояние ----
 	renderStatus: function(st) {
-		const v = st.vpn || {}, m = st.modem || {}, s = st.scan || {};
+		const v = st.vpn || {};
 		// группы — кнопками (выбранная подсвечена); отдельный сервер — на вкладке «Серверы VPN»
 		const isGroup = (v.groups || []).includes(v.select);
 		const seg = E('div', { 'class': 'rf5g-row', 'style': 'margin:0' }, [
@@ -341,24 +368,104 @@ return view.extend({
 		const cand = Object.keys(v.picks || {}).filter(g => g != v.select).map(g =>
 			E('div', {}, [ E('span', { 'style': 'opacity:.75' }, `${GROUP_SHORT[g] || g}: `), short(v.picks[g]) ]));
 		const alive = (v.servers || []).filter(x => x.alive).length;
-		const port = m.port ? (/^cdc-wdm/.test(m.port) ? `${m.port} (MBIM/QMI)` : _('%s (AT, PPP — sim-guard will restart ModemManager)').format(m.port)) : '—';
-		const modemText = m.present
-			? `${m.model || _('modem')}: ${m.state || '?'}${m.failed && m.failed != '--' ? ` (${m.failed})` : ''}; ` +
-			  _('%s, %s, signal %s%%').format(m.operator || OPS[m.operator_code] || m.operator_code || _('operator ?'), m.tech || '?', m.signal || '?')
-			: _('ModemManager does not see a modem');
 		return E('div', { 'class': 'rf5g-kv' }, [
 			row('VPN', v.running ? (v.api ? _('running') : _('service started, API does not answer')) : E('b', {}, _('not running'))),
 			row(_('Server group'), (v.servers || []).length ? seg : '—'),
 			row(_('Traffic goes through'), v.api || v.select == 'direct' ? via : _('xray does not answer')),
 			...(v.api && cand.length ? [ row(_('Other groups would pick'), cand) ] : []),
 			row(_('Servers answering'), v.api ? _('%d of %d (checked every %d min)').format(alive, (v.servers || []).length, v.probe || 15) : '—'),
-			row(_('Subscriptions'), (v.subs || []).map(x => _('%s (copy %s)').format(x.name, fmtTime(x.cached))).join(', ') || '—'),
+			row(_('Subscriptions'), (v.subs || []).length ? tabLink('subs', (v.subs || []).map(x => _('%s (copy %s)').format(x.name, fmtTime(x.cached))).join(', '))
+				: tabLink('subs', _('add'))),
 			row(_('Config built'), fmtTime(v.config_mtime)),
-			row(_('Default route'), st.wan || '—'),
-			row(_('Modem'), modemText),
-			row(_('Modem port'), port),
-			row(_('Cell lock'), s.locked ? `${lockText(s.locked)}${s.active ? ` (${_('search in progress')})` : ''}` : _('none'))
 		].flat());
+	},
+
+	// ---- канал по умолчанию, модем, порт, фиксация: сетка строится один раз (в ней списки выбора — при опросе
+	// не перестраиваются и не сворачиваются); текст — каждые 5 с, списки — по net_info раз в 30 с ----
+	renderNet: function() {
+		this.nv = { wan: E('div'), modem: E('div'), modemText: E('div'), port: E('div'), lock: E('div') };
+		return E('div', { 'class': 'rf5g-kv', 'style': 'margin-top:.5em' }, [
+			row(_('Default route'), this.nv.wan),
+			row(_('Modem'), [ this.nv.modem, this.nv.modemText ]),
+			row(_('Modem port'), this.nv.port),
+			row(_('Cell lock'), this.nv.lock)
+		].flat());
+	},
+
+	updateNet: function(st) {
+		const m = st.modem || {}, s = st.scan || {};
+		this.nv.modemText.textContent = m.present
+			? `${m.model || _('modem')}: ${m.state || '?'}${m.failed && m.failed != '--' ? ` (${m.failed})` : ''}; ` +
+			  _('%s, %s, signal %s%%').format(m.operator || OPS[m.operator_code] || m.operator_code || _('operator ?'), m.tech || '?', m.signal || '?')
+			: _('ModemManager does not see a modem');
+		this.nv.port.textContent = m.port ? (/^cdc-wdm/.test(m.port) ? `${m.port} (MBIM/QMI)` : _('%s (AT, PPP — sim-guard will restart ModemManager)').format(m.port)) : '—';
+		this.nv.lock.replaceChildren(tabLink('cell', s.locked ? `${lockText(s.locked)}${s.active ? ` (${_('search in progress')})` : ''}` : _('none — set up')));
+		this.wanNow = st.wan;
+		if (!this.wanSel) this.nv.wan.textContent = st.wan || '—';
+	},
+
+	drawNetInfo: function(ni) {
+		this.ni = ni;
+		const ups = ni.uplinks || [], ms = ni.modems || [];
+		const cur = ups.length ? (ups.find(u => u.live) || ups.slice().sort((a, b) => a.metric - b.metric)[0]).iface : null;
+		// список меняется, только если изменились каналы или выбор, и не трогается, пока в нём фокус
+		const wk = JSON.stringify([ cur, ups.map(u => uplinkTitle(u)) ]);
+		if (ups.length > 1 && wk != this.wanKey && document.activeElement !== this.wanSel) {
+			this.wanKey = wk;
+			this.wanSel = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto',
+				'change': ev => this.setUplink(ev.target, cur) },
+				ups.map(u => E('option', { 'value': u.iface, 'selected': u.iface == cur ? '' : null }, uplinkTitle(u))));
+			this.nv.wan.replaceChildren(this.wanSel);
+		}
+		else if (ups.length <= 1) {
+			this.wanSel = null; this.wanKey = null;
+			this.nv.wan.textContent = this.wanNow || '—';
+		}
+		const mk = JSON.stringify([ ni.active_modem, ms.map(x => [ x.path, x.product, x.operator ]) ]);
+		if (ms.length > 1 && mk != this.modemKey && document.activeElement !== this.modemSel) {
+			this.modemKey = mk;
+			this.modemSel = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;margin-bottom:.3em',
+				'change': ev => this.setModem(ev.target, ni.active_modem) },
+				ms.map(x => E('option', { 'value': x.path, 'selected': x.path == ni.active_modem ? '' : null },
+					`${x.product || x.model || x.path}${x.operator ? ` — ${x.operator}` : ''} (USB ${x.path})`)));
+			this.nv.modem.replaceChildren(this.modemSel);
+		}
+		else if (ms.length <= 1) {
+			this.modemSel = null; this.modemKey = null;
+			this.nv.modem.replaceChildren();
+		}
+	},
+
+	loadNet: function() {
+		return callNetInfo().then(ni => this.drawNetInfo(ni || {}));
+	},
+
+	setUplink: function(sel, prev) {
+		const u = (this.ni.uplinks || []).find(x => x.iface == sel.value);
+		if (!u || !confirm(_('Make %s the default channel? The router itself and the VPN go out through it.').format(uplinkTitle(u)))) {
+			sel.value = prev; return;
+		}
+		sel.disabled = true;
+		return callUplinkSet(sel.value).then(r => {
+			ui.addNotification(null, E('p', r.ok ? _('Default channel: %s').format(uplinkTitle(u)) : errText(r)), r.ok ? 'info' : 'warning');
+			this.wanKey = null;
+			sel.disabled = false;
+			return this.loadNet();
+		});
+	},
+
+	setModem: function(sel, prev) {
+		const x = (this.ni.modems || []).find(m => m.path == sel.value);
+		if (!x || !confirm(_('Make %s the active modem? luci-app-5gmodem switches to it; the connection may drop for a while.').format(x.product || x.path))) {
+			sel.value = prev; return;
+		}
+		sel.disabled = true;
+		return callModemSwitch(sel.value).then(r => {
+			ui.addNotification(null, E('p', r.ok ? _('Switching the modem, this takes up to a minute') : errText(r)), r.ok ? 'info' : 'warning');
+			this.modemKey = null;
+			sel.disabled = false;
+			setTimeout(() => this.loadNet(), 15000);
+		});
 	},
 
 	// ---- серверы VPN, как в Happ: группы по подписке и типу (сворачиваются), строка — сервер, нажатие — выбрать.
@@ -438,10 +545,10 @@ return view.extend({
 		G.body.replaceChildren(...G.rows.map(r => r.el));
 	},
 
+	// нажатие на сервер — работать только через него; повторное нажатие на выбранный — обратно в «Авто»
 	pickServer: function(r) {
-		if (r.tag == this.srvV?.select) return;
 		r.el.classList.add('busy');
-		return this.setGroup(r.tag).finally(() => r.el.classList.remove('busy'));
+		return this.setGroup(r.tag == this.srvV?.select ? 'auto' : r.tag).finally(() => r.el.classList.remove('busy'));
 	},
 
 		// группы кнопками над списком серверов (как в «Состоянии»)
@@ -453,10 +560,13 @@ return view.extend({
 				'class': 'cbi-button ' + (g == v.select ? 'cbi-button-positive' : 'cbi-button-neutral'),
 				'style': g == v.select ? 'font-weight:bold' : '', 'title': GROUP_TITLE[g] || g,
 				'click': ui.createHandlerFn(this, 'setGroup', g) }, GROUP_SHORT[g] || g))),
-			E('p', { 'style': 'opacity:.8;margin:.2em 0 .6em' }, (v.groups || []).includes(v.select)
+			E('div', { 'style': 'margin:.2em 0 .6em' }, (v.groups || []).includes(v.select)
 				? (now ? _('Group “%s” goes through %s now. Tap a server to use only it.').format(GROUP_SHORT[v.select] || v.select, now.replace(/^(wl|rg)\//, ''))
 					: _('Group “%s”. Tap a server to use only it.').format(GROUP_SHORT[v.select] || v.select))
-				: _('Only the server %s is used. Pick a group to switch back to automatic choice.').format((v.select || '').replace(/^(wl|rg)\//, '')))
+				: [ _('Only the server %s is used.').format((v.select || '').replace(/^(wl|rg)\//, '')), ' ',
+					E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'margin-left:.3em',
+						'click': ui.createHandlerFn(this, 'setGroup', 'auto') }, _('Back to “Auto”')),
+					E('div', { 'style': 'font-size:90%;opacity:.8;margin-top:.3em' }, _('Tapping the selected server again also returns to “Auto”.')) ])
 		]);
 	},
 
@@ -947,6 +1057,8 @@ return view.extend({
 		if (this.tick % 6 == 0) this.reloadSubs();
 		return callStatus().then(st => {
 			this.statusBox.replaceChildren(this.renderStatus(st));
+			this.updateNet(st);
+			if (this.tick % 6 == 3) this.loadNet();
 			this.grpBox.replaceChildren(this.renderGroups(st.vpn || {}));
 			this.updateServers(st.vpn || {});
 			this.prefState.textContent = prefStateText(st.pref);
@@ -986,6 +1098,9 @@ return view.extend({
 		this.btnStop = E('button', { 'class': 'cbi-button cbi-button-reset', 'click': ui.createHandlerFn(this, 'stopScan') }, _('Stop'));
 
 		this.statusBox.replaceChildren(this.renderStatus(st));
+		const netBox = this.renderNet();
+		this.updateNet(st);
+		this.loadNet();
 		this.grpBox.replaceChildren(this.renderGroups(st.vpn || {}));
 		this.drawServers(st.vpn || {});
 		const prefBox = this.renderPref(st.pref);
@@ -1005,6 +1120,7 @@ return view.extend({
 		const tabs = E('div', {}, [
 			tab('status', _('Status'), [
 				this.statusBox,
+				netBox,
 				// действия: кнопка слева, рядом — что она делает в одну строку (не влезло — «…», целиком в подсказке);
 				// на телефоне описание под кнопкой
 				E('h4', {}, _('Actions')),
@@ -1040,7 +1156,12 @@ return view.extend({
 				E('h4', {}, _('Results')),
 				this.resultsBox
 			]),
-			tab('upgrade', _('Version'), [ this.renderUpgrade(st.version) ])
+			tab('upgrade', _('Version'), [
+				E('p', {}, _('RF5G Toolbox is a set of tools for an OpenWrt router with an LTE/5G modem: a VPN for the whole LAN ' +
+					'through Happ subscriptions, including under mobile operator whitelists, and tools to find a cell where the connection works.')),
+				E('ul', { 'style': 'margin:.3em 0 1em 1.2em;list-style:disc' }, FEATURES.map(f => E('li', { 'style': 'margin:.2em 0' }, f))),
+				this.renderUpgrade(st.version)
+			])
 		]);
 		// меню вкладок встаёт перед их контейнером — нужен родитель
 		const page = E('div', { 'class': 'rf5g-page' }, [

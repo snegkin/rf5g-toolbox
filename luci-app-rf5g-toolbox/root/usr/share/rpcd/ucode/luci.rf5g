@@ -99,6 +99,57 @@ function sh(cmd) {
 	return out;
 }
 
+// ---- канал по умолчанию и активный модем. Есть luci-app-5gmodem — через него: его приоритет каналов
+// (netpri.sh set — маршрут меняется на лету, интерфейсы не перезапускаются) и переключение модема.
+// Нет — каналы из netifd (интерфейсы с маршрутом по умолчанию), выбор — метрикой; модем не выбирается ----
+const NETPRI = '/usr/share/5gmodem/netpri.sh', LISTM = '/usr/share/5gmodem/listmodems.sh', MSW = '/usr/share/5gmodem/modemswitch.sh';
+function jsh(cmd, def) {
+	try { return json(sh(cmd) || 'null') ?? def; } catch (e) { return def; }
+}
+const MODEM_PROTOS = [ 'modemmanager', 'qmi', 'mbim', 'ncm', '3g', 'wwan' ];
+// каналы без 5gmodem: поднятые интерфейсы netifd с маршрутом по умолчанию
+function uplinks_netifd() {
+	let d = jsh('ubus call network.interface dump 2>/dev/null', {})?.interface ?? [];
+	let live = trim(sh("ip route show default | head -1 | sed -n 's/.* dev \\([^ ]*\\).*/\\1/p'"));
+	let out = [];
+	for (let x in d) {
+		let rt = filter(x.route ?? [], r => r.target == '0.0.0.0' && r.mask == 0)[0];
+		if (!x.up || !rt || !x.l3_device) continue;
+		push(out, { iface: x.interface, dev: x.l3_device, gw: rt.nexthop, metric: x.metric ?? 0, health: 'up',
+			type: x.proto in MODEM_PROTOS ? 'modem' : match(x.l3_device, /^(phy[0-9]+-sta|wlan)/) ? 'wifi' : 'wan',
+			label: x.interface, live: x.l3_device == live ? 1 : 0 });
+	}
+	return sort(out, (a, b) => a.metric - b.metric);
+}
+
+// выбрать канал без 5gmodem: метрика выбранного — меньше всех; в uci (на будущее, без перезапуска сети)
+// и сразу в таблице маршрутов (netifd с той же метрикой подхватит при следующем подъёме интерфейса)
+function uplink_set_netifd(i, list) {
+	let x = filter(list, u => u.iface == i)[0];
+	let others = filter(list, u => u.iface != i);
+	if (!length(others) || length(filter(others, u => u.metric <= x.metric)) == 0) return true;   // уже первый
+	let m = min(...map(others, u => +u.metric)) - 1;
+	if (m < 1 || !match(x.dev, /^[A-Za-z0-9_.@-]+$/) || (x.gw && !match(x.gw, /^[0-9.]+$/))) return false;
+	let c = cursor(); c.load('network');
+	c.set('network', i, 'metric', `${m}`);
+	c.save('network'); c.commit('network');
+	let via = x.gw && x.gw != '0.0.0.0' ? `via ${x.gw} ` : '';
+	system(`ip route del default dev ${x.dev} metric ${x.metric} 2>/dev/null; ip route add default ${via}dev ${x.dev} metric ${m}`);
+	return true;
+}
+
+function net_info() {
+	let r = { has5g: !!stat(NETPRI), uplinks: [], modems: [], active_modem: null };
+	if (r.has5g) {
+		r.uplinks = filter(jsh(`${NETPRI} list 2>/dev/null`, []), x => type(x?.iface) == 'string');
+		r.modems = jsh(`${LISTM} 2>/dev/null`, []);
+		r.active_modem = trim(sh(`${MSW} active 2>/dev/null`)) || null;
+	}
+	else
+		r.uplinks = uplinks_netifd();
+	return r;
+}
+
 function trim(s) { return replace(s ?? '', /\s+$/, ''); }
 
 function alive(pidfile) {
@@ -130,13 +181,27 @@ function vpn_state() {
 }
 
 // модем по ModemManager: «ключ: значение» из mmcli -K
-function modem() {
-	let m = match(sh('mmcli -L 2>/dev/null'), /Modem\/([0-9]+)/);
-	if (!m) return { present: false };
+function mm_kv(n) {
 	let kv = {};
-	for (let l in split(sh(`mmcli -m ${m[1]} -K 2>/dev/null`), '\n')) {
+	for (let l in split(sh(`mmcli -m ${n} -K 2>/dev/null`), '\n')) {
 		let x = match(l, /^([^ ]+) *: (.*)$/);
 		if (x) kv[x[1]] = x[2];
+	}
+	return kv;
+}
+
+// модем для «Состояния»: единственный, а если их несколько — активный в luci-app-5gmodem (USB-путь вида 1-1)
+function modem() {
+	let ns = map(match(sh('mmcli -L 2>/dev/null'), /Modem\/([0-9]+)/g) ?? [], x => x[1]);
+	if (!length(ns)) return { present: false };
+	let kv = mm_kv(ns[0]);
+	if (length(ns) > 1) {
+		let act = trim(sh(`uci -q get 5gmodem.@5gmodem[0].active_modem`));
+		for (let n in ns) {
+			let k = mm_kv(n);
+			let d = k['modem.generic.device'] ?? '';
+			if (act && substr(d, -length(act) - 1) == `/${act}`) { kv = k; break; }
+		}
 	}
 	return {
 		present: true,
@@ -294,6 +359,35 @@ const methods = {
 				writefile(`${XCONF}.tmp`, sprintf('%.J\n', x));
 				system(`mv ${XCONF}.tmp ${XCONF} && /etc/init.d/rf5g restart >/dev/null 2>&1 &`);
 			}
+			return { ok: true };
+		}
+	},
+
+	net_info: {
+		call: function() { return net_info(); }
+	},
+
+	uplink_set: {
+		args: { iface: '' },
+		call: function(req) {
+			let i = req.args?.iface, n = net_info();
+			if (type(i) != 'string' || !match(i, /^[A-Za-z0-9_.-]+$/) || !length(filter(n.uplinks, x => x.iface == i)))
+				return err('No such channel');
+			if (!n.has5g) return uplink_set_netifd(i, n.uplinks) ? { ok: true } : err('No such channel');
+			let r = jsh(`${NETPRI} set '${i}' 2>/dev/null`, null);
+			return r?.result == 'ok' ? { ok: true } : err('5gmodem did not switch the channel: %s', [ r?.error ?? '?' ]);
+		}
+	},
+
+	modem_switch: {
+		args: { path: '' },
+		call: function(req) {
+			let p = req.args?.path, n = net_info();
+			if (!n.has5g) return err('luci-app-5gmodem is not installed');
+			if (type(p) != 'string' || !match(p, /^[0-9.-]+$/) || !length(filter(n.modems, x => x.path == p)))
+				return err('No such modem');
+			// переключение у 5gmodem небыстрое (порты, интерфейс) — в фоне
+			bg(`${MSW} switch '${p}'`);
 			return { ok: true };
 		}
 	},

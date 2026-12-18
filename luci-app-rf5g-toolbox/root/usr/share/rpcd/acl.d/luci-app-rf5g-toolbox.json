@@ -3,12 +3,12 @@
 		"description": "RF5G Toolbox: статус, модем, перебор сот",
 		"read": {
 			"ubus": {
-				"luci.rf5g": [ "status", "cell", "job_status", "scan_status", "results", "subs_list", "sub_get", "update_get" ]
+				"luci.rf5g": [ "status", "cell", "job_status", "scan_status", "results", "subs_list", "sub_get", "update_get", "net_info" ]
 			}
 		},
 		"write": {
 			"ubus": {
-				"luci.rf5g": [ "select", "probe_set", "pref_set", "sub_save", "sub_enable", "sub_delete", "update_set", "job_start", "scan_start", "scan_stop" ]
+				"luci.rf5g": [ "select", "probe_set", "uplink_set", "modem_switch", "pref_set", "sub_save", "sub_enable", "sub_delete", "update_set", "job_start", "scan_start", "scan_stop" ]
 			}
 		}
 	}

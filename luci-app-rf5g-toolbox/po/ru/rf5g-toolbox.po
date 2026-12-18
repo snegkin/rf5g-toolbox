@@ -1014,9 +1014,6 @@ msgstr "серверов нет — заглушка (неверный HWID ил
 msgid "no subscriptions"
 msgstr "подписок нет"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:292
-msgid "none"
-msgstr "нет"
 
 #: rf5g-toolbox/files/usr/bin/cell-scan:460 rf5g-toolbox/files/usr/bin/cell-scan:508
 msgid "none within %s s"
@@ -1532,8 +1529,6 @@ msgstr "Группа «%s», сейчас через %s. Нажмите на с�
 msgid "Group “%s”. Tap a server to use only it."
 msgstr "Группа «%s». Нажмите на сервер, чтобы работать только через него."
 
-msgid "Only the server %s is used. Pick a group to switch back to automatic choice."
-msgstr "Работает только сервер %s. Выберите группу, чтобы вернуть автоматический выбор."
 
 msgid "%d of %d servers answer"
 msgstr "отвечают %d из %d"
@@ -1561,3 +1556,72 @@ msgstr "Трафик идёт через"
 
 msgid "Other groups would pick"
 msgstr "Другие группы выбрали бы"
+
+msgid "no connection"
+msgstr "нет связи"
+
+msgid "VPN for every LAN device through Happ subscriptions (xray): the servers work as in the Happ app, including whitelist bypass servers"
+msgstr "VPN для всех устройств LAN по подпискам Happ (xray): серверы работают как в приложении Happ, включая серверы обхода белых списков"
+
+msgid "Server groups with automatic choice of the fastest server, or any server picked by hand"
+msgstr "Группы серверов с автоматическим выбором самого быстрого или любой сервер вручную"
+
+msgid "Subscriptions: add, check, switch on and off, scheduled update — directly or through the own tunnel"
+msgstr "Подписки: добавить, проверить, включить и выключить, обновление по расписанию — напрямую или через свой туннель"
+
+msgid "Cell check: which sites open directly through the modem and through the tunnel, plus speed"
+msgstr "Проверка соты: какие сайты открываются напрямую через модем и через туннель, скорость"
+
+msgid "Neighbour cell search: locks onto each cell and checks it; preferred cell with automatic fallback"
+msgstr "Поиск соседних сот: фиксация на каждой и проверка; предпочтительная сота с автоматическим откатом"
+
+msgid "Modem restart by USB power, SIM guard, modem log"
+msgstr "Перезапуск модема по питанию USB, страж SIM, журнал модема"
+
+msgid "Default channel and active modem selection (with luci-app-5gmodem — through it)"
+msgstr "Выбор канала по умолчанию и активного модема (если стоит luci-app-5gmodem — через него)"
+
+msgid "Update from GitHub releases right from this page"
+msgstr "Обновление из релизов GitHub прямо с этой страницы"
+
+msgid "add"
+msgstr "добавить"
+
+msgid "none — set up"
+msgstr "нет — настроить"
+
+msgid "Make %s the default channel? The router itself and the VPN go out through it."
+msgstr "Сделать %s каналом по умолчанию? Через него пойдут сам роутер и VPN."
+
+msgid "Default channel: %s"
+msgstr "Канал по умолчанию: %s"
+
+msgid "Make %s the active modem? luci-app-5gmodem switches to it; the connection may drop for a while."
+msgstr "Сделать %s активным модемом? luci-app-5gmodem переключится на него, связь может пропасть на время."
+
+msgid "Switching the modem, this takes up to a minute"
+msgstr "Модем переключается, это до минуты"
+
+msgid "RF5G Toolbox is a set of tools for an OpenWrt router with an LTE/5G modem: a VPN for the whole LAN through Happ subscriptions, including under mobile operator whitelists, and tools to find a cell where the connection works."
+msgstr "RF5G Toolbox — набор для роутера OpenWrt с LTE/5G-модемом: VPN для всей локальной сети по подпискам Happ, в том числе при белых списках мобильного оператора, и инструменты, чтобы найти соту, где связь работает."
+
+msgid "No such channel"
+msgstr "Нет такого канала"
+
+msgid "5gmodem did not switch the channel: %s"
+msgstr "5gmodem не переключил канал: %s"
+
+msgid "luci-app-5gmodem is not installed"
+msgstr "luci-app-5gmodem не установлен"
+
+msgid "No such modem"
+msgstr "Нет такого модема"
+
+msgid "Only the server %s is used."
+msgstr "Работает только сервер %s."
+
+msgid "Back to “Auto”"
+msgstr "Вернуть «Авто»"
+
+msgid "Tapping the selected server again also returns to “Auto”."
+msgstr "Повторное нажатие на выбранный сервер тоже возвращает «Авто»."
