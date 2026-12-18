@@ -357,9 +357,6 @@ msgstr "Имя: строчные латинские буквы, цифры, _ и
 msgid "Neighbour cell search"
 msgstr "Поиск соседних сот"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:322
-msgid "Neighbours:"
-msgstr "Соседи:"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:432
 msgid "New subscription"
@@ -1092,9 +1089,6 @@ msgstr "оператор ?"
 msgid "phone model"
 msgstr "модель телефона"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:318
-msgid "polling the modem…"
-msgstr "опрос модема…"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:42
 msgid "regular — ordinary servers"
@@ -1133,8 +1127,8 @@ msgid "service started, API does not answer"
 msgstr "служба запущена, API не отвечает"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:363
-msgid "serving"
-msgstr "обслуживает"
+msgid "serving cell now"
+msgstr "обслуживает сейчас"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:431
 msgid "show the link and HWID"
@@ -1284,9 +1278,6 @@ msgstr "записываю в модем…"
 msgid "written to the modem (%s)"
 msgstr "записана в модем (%s)"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:360
-msgid "— pick (%s visible) or enter below —"
-msgstr "— выбрать (%s видно) или ввести ниже —"
 
 msgid "Update RF5G Toolbox"
 msgstr "Обновление RF5G Toolbox"
@@ -1692,3 +1683,12 @@ msgstr "Журнал модема"
 
 msgid "Lines: 0–50000"
 msgstr "Строк: 0–50000"
+
+msgid "Cell:"
+msgstr "Сота:"
+
+msgid "— pick a cell or enter PCI:EARFCN —"
+msgstr "— выберите соту или введите PCI:EARFCN —"
+
+msgid "Pick a cell or enter it as PCI:EARFCN, for example 159:3400"
+msgstr "Выберите соту или введите её как PCI:EARFCN, например 159:3400"

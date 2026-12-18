@@ -707,20 +707,16 @@ return view.extend({
 		this.prefMode = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none;white-space:nowrap' }, [
 			[ 'off', _('off') ], [ 'soft', _('soft — fall back when the connection is lost') ], [ 'hard', _('hard — never fall back') ]
 		].map(([ v, t ]) => E('option', { 'value': v, 'selected': v == p.mode ? '' : null }, t)));
-		this.prefPci = inp(p.pci, 7); this.prefEarfcn = inp(p.earfcn, 8);
+		// сота — редактируемый список (ui.Combobox): соседи и соты из перебора, или своё «PCI:EARFCN»
+		this.prefCell = p.pci && p.earfcn ? `${p.pci}:${p.earfcn}` : '';
+		this.cellChoices = this.prefCell ? { [this.prefCell]: `PCI ${p.pci} / EARFCN ${p.earfcn} / ${bandOf(p.earfcn)}` } : {};
+		this.cellBox = E('div', { 'style': 'flex:1 1 auto;min-width:0' });
+		this.drawCellPick();
 		this.prefFail = inp(p.fail || 10, 7); this.prefRetry = inp(p.retry || 60, 7);
 		this.prefState = E('span', {}, prefStateText(p));
-		// выбор из соседей заполняет поля; поля остаются редактируемыми — соту, которой сейчас не видно, можно ввести
-		this.cellPick = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none;white-space:nowrap', 'change': ev => {
-			const [ pci, e ] = ev.target.value.split(':');
-			if (pci) { this.prefPci.value = pci; this.prefEarfcn.value = e; }
-		} }, [ E('option', { 'value': '' }, _('polling the modem…')) ]);
 		this.cellServing = E('div', {}, '');
 		return E('div', {}, [
 			this.cellServing,
-			E('div', { 'class': 'rf5g-row' }, [ _('Neighbours:'), ' ', this.cellPick, ' ',
-				E('button', { 'class': 'cbi-button cbi-button-action', 'title': _('Refresh neighbours (polls the modem)'), 'style': 'font-size:120%;padding:2px 10px',
-					'click': ui.createHandlerFn(this, 'loadCell') }, '↻') ]),
 			E('h4', {}, _('Preferred cell')),
 			E('p', { 'class': 'cbi-section-descr' },
 				_('The modem stays on the selected cell (PCI + EARFCN) and only in its band, even if a stronger one is nearby. ' +
@@ -728,16 +724,20 @@ return view.extend({
 				'works on any cell; after “retry” it tries the selected one again. Hard: the lock is never removed — if the cell ' +
 				'is switched off or reconfigured, there will be no connection. Pick a cell from the neighbours or enter it manually.')),
 			E('p', {}, [ _('Mode:'), ' ', this.prefMode ]),
-			E('p', {}, [ 'PCI ', this.prefPci, ' EARFCN ', this.prefEarfcn ]),
+			E('div', {}, _('Cell:')),
+			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:flex-start' }, [ this.cellBox,
+				E('button', { 'class': 'cbi-button cbi-button-action', 'title': _('Refresh neighbours (polls the modem)'), 'style': 'flex:none',
+					'click': ui.createHandlerFn(this, 'loadCell') }, '↻') ]),
 			E('p', {}, [ _('Fall back after'), ' ', this.prefFail, ' ', _('min without connection, retry after'), ' ', this.prefRetry, ' ', _('min') ]),
 			E('p', {}, [ E('b', {}, _('State:')), ' ', this.prefState ]),
-			E('p', {}, E('button', { 'class': 'cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, 'savePref') }, _('Save'))),
-			E('h4', {}, _('Remove cell lock')),
-			E('div', { 'class': 'rf5g-act' }, [
-				E('button', { 'class': 'cbi-button cbi-button-action',
-					'click': ui.createHandlerFn(this, 'runJob', 'unlock') }, JOBS.unlock),
-				E('span', {}, JOB_HINT.unlock + ' ' +
-					_('The preferred cell (if on) locks the modem again within 2 minutes — switch it off first.')) ])
+			// описание «Снять фиксацию» — над кнопками; «Сохранить» и «Снять фиксацию» в одной строке
+			E('p', { 'class': 'cbi-section-descr', 'style': 'margin-top:.8em' }, [ E('b', {}, JOBS.unlock + ': '), JOB_HINT.unlock + ' ' +
+				_('The preferred cell (if on) locks the modem again within 2 minutes — switch it off first.') ]),
+			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:stretch' }, [
+				E('button', { 'class': 'cbi-button cbi-button-apply', 'style': 'flex:1 1 0;max-width:16em;min-width:0;white-space:normal',
+					'click': ui.createHandlerFn(this, 'savePref') }, _('Save')),
+				E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'flex:1 1 0;max-width:16em;min-width:0;white-space:normal',
+					'click': ui.createHandlerFn(this, 'runJob', 'unlock') }, JOBS.unlock) ])
 		]);
 	},
 
@@ -760,29 +760,49 @@ return view.extend({
 					`eNB ${sv.enb || '?'}${known[`${sv.pci}:${sv.earfcn}`] ? ` — ${_('by search')}: ${known[`${sv.pci}:${sv.earfcn}`]}` : ''} `,
 					sv.url ? E('a', { 'href': sv.url, 'target': '_blank', 'rel': 'noreferrer' }, _('tower on 4cells ↗')) : '' ])
 				: E('p', {}, _('The modem is not on a cell now.')));
-			const cur = `${this.prefPci.value}:${this.prefEarfcn.value}`;
-			const seen = new Set();
-			const opts = [ E('option', { 'value': '' }, _('— pick (%s visible) or enter below —').format((r.neighbours || []).length)) ];
+			const ch = {};
 			(r.neighbours || []).forEach(n => {
-				const k = `${n.pci}:${n.earfcn}`; seen.add(k);
-				const tags = [ sv && sv.pci == n.pci && sv.earfcn == n.earfcn ? _('serving') : '', known[k] || '' ].filter(x => x).join(', ');
-				opts.push(E('option', { 'value': k, 'selected': k == cur ? '' : null },
-					`PCI ${n.pci} / EARFCN ${n.earfcn} / ${bandOf(n.earfcn)} / ${n.rsrp} dBm${tags ? ` — ${tags}` : ''}`));
+				const k = `${n.pci}:${n.earfcn}`;
+				const tags = [ sv && sv.pci == n.pci && sv.earfcn == n.earfcn ? _('serving cell now') : '', known[k] || '' ].filter(x => x).join(', ');
+				ch[k] = `PCI ${n.pci} / EARFCN ${n.earfcn} / ${bandOf(n.earfcn)} / ${n.rsrp} dBm${tags ? ` — ${tags}` : ''}`;
 			});
 			// соты из перебора, которых сейчас не видно (например, выключены на ночь)
-			Object.keys(known).filter(k => !seen.has(k)).forEach(k => {
+			Object.keys(known).filter(k => !(k in ch)).forEach(k => {
 				const [ pci, e ] = k.split(':');
-				opts.push(E('option', { 'value': k, 'selected': k == cur ? '' : null }, `PCI ${pci} / EARFCN ${e} / ${bandOf(e)} — ${_('not visible now, by search')}: ${known[k]}`));
+				ch[k] = `PCI ${pci} / EARFCN ${e} / ${bandOf(e)} — ${_('not visible now, by search')}: ${known[k]}`;
 			});
-			this.cellPick.replaceChildren(...opts);
+			const cur = this.cellValue();
+			if (cur && !(cur in ch)) { const [ pci, e ] = cur.split(':'); ch[cur] = `PCI ${pci} / EARFCN ${e} / ${bandOf(e)}`; }
+			this.cellChoices = ch;
+			this.prefCell = cur;
+			this.drawCellPick();
 		});
+	},
+
+	drawCellPick: function() {
+		this.cellCombo = new ui.Combobox(this.prefCell || null, this.cellChoices, {
+			sort: false, optional: true, select_placeholder: _('— pick a cell or enter PCI:EARFCN —'), custom_placeholder: 'PCI:EARFCN'
+		});
+		const node = this.cellCombo.render();
+		node.style.width = '100%';
+		this.cellBox.replaceChildren(node);
+	},
+
+	// «PCI:EARFCN» из списка или введённое (допускается «PCI EARFCN», «PCI/EARFCN»); '' — не задано или не разобрано
+	cellValue: function() {
+		const v = String(this.cellCombo?.getValue() ?? this.prefCell ?? '').trim();
+		const m = v.match(/^(\d+)\s*[:\/ ]\s*(\d+)$/);
+		return m ? `${m[1]}:${m[2]}` : '';
 	},
 
 	savePref: function() {
 		const mode = this.prefMode.value;
+		const [ pci, earfcn ] = this.cellValue().split(':');
+		if (mode != 'off' && !earfcn)
+			return ui.addNotification(null, E('p', _('Pick a cell or enter it as PCI:EARFCN, for example 159:3400')), 'warning');
 		if (mode == 'hard' && !confirm(_('Hard lock: if this cell disappears, there will be no connection until the lock is removed here or with “Remove cell lock”. Continue?')))
 			return;
-		return callPrefSet(mode, this.prefPci.value, this.prefEarfcn.value, this.prefFail.value, this.prefRetry.value).then(r => {
+		return callPrefSet(mode, pci || '', earfcn || '', this.prefFail.value, this.prefRetry.value).then(r => {
 			ui.addNotification(null, E('p', r.ok ? (mode == 'off' ? _('Preferred cell is off') :
 				_('Saved, the modem restarts on the selected cell (1–3 minutes)')) : errText(r)), r.ok ? 'info' : 'warning');
 			return this.refresh();
