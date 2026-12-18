@@ -1348,15 +1348,15 @@ return view.extend({
 					])),
 				this.jobOut
 			]),
-			tab('servers', _('VPN servers'), [
-				this.grpBox,
-				this.renderProbe(st.vpn || {}),
-				this.srvBox
-			]),
 			tab('subs', _('Subscriptions'), [
 				this.subsBox,
 				E('h4', {}, _('Update')),
 				this.renderUpdate(upd)
+			]),
+			tab('servers', _('VPN servers'), [
+				this.grpBox,
+				this.renderProbe(st.vpn || {}),
+				this.srvBox
 			]),
 			// сота и поиск соседних — на одной вкладке: нашли подходящую — «Выбрать» в результатах
 			tab('cell', _('Cell'), [
