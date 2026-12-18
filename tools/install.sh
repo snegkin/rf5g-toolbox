@@ -122,6 +122,7 @@ $R '[ -f /etc/config/rf5g ] || [ -f /etc/config/happvpn ] || cat > /etc/config/r
 tar -C luci-app-rf5g-toolbox/root -czf - . | $R 'tar -xzf - -C /'
 tar -C luci-app-rf5g-toolbox/htdocs -czf - . | $R 'tar -xzf - -C /www'
 $R 'sh /etc/uci-defaults/90-rf5g && rm -f /etc/uci-defaults/90-rf5g
+	sh /etc/uci-defaults/91-rf5g-menu && rm -f /etc/uci-defaults/91-rf5g-menu
 	rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null; /etc/init.d/rpcd reload'
 fi
 for f in "$@"; do
@@ -227,4 +228,4 @@ $R 'grep -q rf5g-update /etc/crontabs/root 2>/dev/null || echo "41 */6 * * * /us
 	/etc/init.d/cron enable; /etc/init.d/cron restart
 	rf5g-update --no-restart && /etc/init.d/rf5g enable &&
 	{ /etc/init.d/rf5g running && /etc/init.d/rf5g restart || /etc/init.d/rf5g start; }'
-echo "готово; выбор сервера — страница LuCI «Службы → RF5G Toolbox» или rf5g-select на роутере"
+echo "готово; выбор сервера — страница LuCI RF5G Toolbox (меню «Модем», без luci-app-5gmodem — «Службы») или rf5g-select на роутере"

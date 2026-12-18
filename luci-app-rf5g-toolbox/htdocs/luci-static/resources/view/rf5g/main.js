@@ -4,7 +4,7 @@
 'require ui';
 'require poll';
 
-// Страница «Службы → RF5G Toolbox»: состояние VPN и модема, действия, перебор сот с результатами.
+// Страница RF5G Toolbox («Модем» или «Службы»): состояние VPN и модема, действия, перебор сот с результатами.
 // Бэкенд — /usr/share/rpcd/ucode/luci.rf5g (luci-app-rf5g-toolbox/root/usr/share/rpcd/ucode/luci.rf5g).
 // Строки — английские в _(), перевод — po/<язык>/rf5g-toolbox.po (русский — po/ru). Ход и ошибки бэкенда
 // приходят английскими шаблонами с параметрами: tr() переводит шаблон и подставляет параметры.
@@ -23,6 +23,7 @@ const callUplinkSet = rpc.declare({ object: 'luci.rf5g', method: 'uplink_set', p
 const callModemSwitch = rpc.declare({ object: 'luci.rf5g', method: 'modem_switch', params: [ 'path' ] });
 const callModemLog = rpc.declare({ object: 'luci.rf5g', method: 'modem_log', params: [ 'lines' ] });
 const callLogSet = rpc.declare({ object: 'luci.rf5g', method: 'log_set', params: [ 'storage', 'size', 'keep' ] });
+const callMenuCheck = rpc.declare({ object: 'luci.rf5g', method: 'menu_check' });
 const callUpgradeAuto = rpc.declare({ object: 'luci.rf5g', method: 'upgrade_auto', params: [ 'days' ] });
 const callSubs = rpc.declare({ object: 'luci.rf5g', method: 'subs_list' });
 const callSubGet = rpc.declare({ object: 'luci.rf5g', method: 'sub_get', params: [ 'name' ] });
@@ -773,6 +774,7 @@ return view.extend({
 		].map(([ v, t ]) => E('option', { 'value': v, 'selected': v == p.mode ? '' : null }, t)));
 		// сота — редактируемый список (ui.Combobox): соседи и соты из перебора, или своё «PCI:EARFCN»
 		this.prefCell = p.pci && p.earfcn ? `${p.pci}:${p.earfcn}` : '';
+		this.prefSaved = p.mode && p.mode != 'off' ? this.prefCell : '';
 		this.cellChoices = this.prefCell ? { [this.prefCell]: `PCI ${p.pci} / EARFCN ${p.earfcn} / ${bandOf(p.earfcn)}` } : {};
 		this.cellBox = E('div', { 'style': 'flex:1 1 auto;min-width:0' });
 		this.drawCellPick();
@@ -874,8 +876,26 @@ return view.extend({
 		return callPrefSet(mode, pci || '', earfcn || '', this.prefFail.value, this.prefRetry.value).then(r => {
 			ui.addNotification(null, E('p', r.ok ? (mode == 'off' ? _('Preferred cell is off') :
 				_('Saved, the modem restarts on the selected cell (1–3 minutes)')) : errText(r)), r.ok ? 'info' : 'warning');
+			if (r.ok) {
+				this.prefSaved = mode != 'off' && pci ? `${pci}:${earfcn}` : '';
+				this.drawResults(this.rows || []);
+			}
 			return this.refresh();
 		});
+	},
+
+	// «Выбрать» в результатах поиска: сота сразу становится предпочтительной (режим — как задан, выключен — мягкий)
+	usePref: async function(r) {
+		const k = `${r.pci}:${r.earfcn}`;
+		if (this.prefMode.value != 'hard' && !await ask(_('Preferred cell'),
+			_('Make PCI %s / EARFCN %s (%s) the preferred cell? The modem restarts on it (1–3 minutes); if the connection is lost, it falls back to any cell.')
+				.format(r.pci, r.earfcn, r.band), _('Make preferred'), 'cbi-button-apply'))
+			return;
+		if (!(k in this.cellChoices)) this.cellChoices[k] = `PCI ${r.pci} / EARFCN ${r.earfcn} / ${bandOf(r.earfcn)}`;
+		this.prefCell = k;
+		this.drawCellPick();
+		if (this.prefMode.value == 'off') this.prefMode.value = 'soft';
+		return this.savePref();
 	},
 
 	// ---- подписки ----
@@ -1117,7 +1137,13 @@ return view.extend({
 			speedText(r.tdown, r.tup, _('through the tunnel: download / upload (camera video goes as upload)'))
 		] : [ '', '' ]) : [];
 		const target = r.target == 'без фиксации' ? E('em', {}, _('without lock')) : r.target.replace(/^- /, 'EARFCN ').replace(/^(\d+) (\d+)$/, 'PCI $1 / $2');
+		// модем удержался на соте — её можно сразу сделать предпочтительной (уже она — отметка)
+		const k = `${r.pci}:${r.earfcn}`;
+		const use = !ok || !r.pci ? '' : k == this.prefSaved ? chip(_('preferred cell now'), C.ok)
+			: E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'white-space:nowrap',
+				'title': _('Make this cell the preferred one'), 'click': ui.createHandlerFn(this, 'usePref', r) }, _('Use this cell'));
 		return E('tr', {}, [
+			use,
 			target,
 			chip(h[0], h[1], r.held == 'нет' ? _('the network moved the modem off the locked cell; the row shows where to') : ''),
 			E('span', {}, [ E('b', {}, `PCI ${r.pci}`), ` / ${r.earfcn} / ${r.band}`, r.enb ? E('br') : '', r.enb ? E('small', {}, `eNB ${r.enb}`) : '' ]),
@@ -1131,7 +1157,7 @@ return view.extend({
 	resultTable: function(rows) {
 		this.speedCols = rows.some(r => r.test == 'speed');
 		const DIRECT = _('Direct ↓ / ↑'), TUNNEL = _('Tunnel ↓ / ↑');
-		const head = [ _('Target'), _('Lock'), _('Cell'), _('Signal'), _('Mode'), _('Whitelist'), _('Outside the list'), _('Tunnel'),
+		const head = [ '', _('Target'), _('Lock'), _('Cell'), _('Signal'), _('Mode'), _('Whitelist'), _('Outside the list'), _('Tunnel'),
 			...(this.speedCols ? [ DIRECT, TUNNEL ] : []), '4cells' ];
 		const hint = {
 			[DIRECT]: _('download / upload through the modem bypassing the tunnel, %s s per measurement: cloudflare; if blocked by the whitelist — download from the Yandex CDN (ya)').format(SPEED_T),
@@ -1293,6 +1319,8 @@ return view.extend({
 		poll.add(() => this.refresh(), 5);
 		// соседи — один опрос модема при открытии страницы (дальше — кнопкой: AT на DW5821e не дёргать часто)
 		this.loadCell();
+		// пункт меню — в «Модем», если такой раздел появился (или пропал); меню обновится при следующем переходе
+		callMenuCheck().catch(() => {});
 
 		// вкладки LuCI (выбранная запоминается); в каждой — свой раздел
 		const tab = (name, title, nodes) => E('div', { 'data-tab': name, 'data-tab-title': title },
@@ -1321,8 +1349,10 @@ return view.extend({
 				E('h4', {}, _('Update')),
 				this.renderUpdate(upd)
 			]),
-			tab('cell', _('Cell'), [ prefBox ]),
-			tab('scan', _('Neighbour cell search'), [
+			// сота и поиск соседних — на одной вкладке: нашли подходящую — «Выбрать» в результатах
+			tab('cell', _('Cell'), [
+				prefBox,
+				E('h4', {}, _('Neighbour cell search')),
 				E('p', { 'class': 'cbi-section-descr' },
 					_('The modem locks onto neighbour cells one by one. The “no restrictions” test checks sites from the whitelist ' +
 					'and outside it on each cell (1.5–3 minutes per cell). “Maximum speed” does the same plus download and upload ' +
@@ -1334,6 +1364,7 @@ return view.extend({
 				E('div', { 'class': 'rf5g-row' }, [ this.btnStart, this.btnStop ]),
 				this.scanProgress,
 				E('h4', {}, _('Results')),
+				E('p', { 'class': 'cbi-section-descr' }, _('“Use this cell” in a row makes the cell preferred right away; its settings are above.')),
 				this.resultsBox
 			]),
 			tab('log', _('Modem log'), [ this.renderLog() ]),

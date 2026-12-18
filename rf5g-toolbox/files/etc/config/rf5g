@@ -1,4 +1,4 @@
-# RF5G Toolbox (страница LuCI «Службы → RF5G Toolbox»)
+# RF5G Toolbox (страница LuCI RF5G Toolbox («Модем» или «Службы»))
 
 # предпочтительная сота: mode off|soft|hard, pci, earfcn, fail и retry — минуты (см. cell-scan)
 config cell 'cell'

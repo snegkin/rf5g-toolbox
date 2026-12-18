@@ -1776,3 +1776,21 @@ msgstr "на флеше"
 
 msgid "in memory"
 msgstr "в памяти"
+
+msgid "Make PCI %s / EARFCN %s (%s) the preferred cell? The modem restarts on it (1–3 minutes); if the connection is lost, it falls back to any cell."
+msgstr "Сделать PCI %s / EARFCN %s (%s) предпочтительной сотой? Модем перезапустится на ней (1–3 минуты); при потере связи откатится на любую соту."
+
+msgid "Make preferred"
+msgstr "Сделать предпочтительной"
+
+msgid "preferred cell now"
+msgstr "предпочтительная"
+
+msgid "Make this cell the preferred one"
+msgstr "Сделать эту соту предпочтительной"
+
+msgid "Use this cell"
+msgstr "Выбрать"
+
+msgid "“Use this cell” in a row makes the cell preferred right away; its settings are above."
+msgstr "«Выбрать» в строке сразу делает соту предпочтительной; её настройки — выше."

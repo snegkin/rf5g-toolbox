@@ -1,4 +1,4 @@
-// rpcd-плагин страницы «Службы → RF5G Toolbox» (/usr/share/rpcd/ucode/luci.rf5g).
+// rpcd-плагин страницы RF5G Toolbox («Модем» или «Службы») (/usr/share/rpcd/ucode/luci.rf5g).
 // Вся логика — в скриптах роутера (cell-scan, sim-guard, rf5g-update); здесь только узкий набор
 // команд с проверкой аргументов. Долгое (проверка сайтов, перезапуск модема, подписки) — фоновые
 // задания: вывод в /tmp/rf5g-ui/<имя>.out, ход — по pid. Перебор сот пишет как при запуске
@@ -42,7 +42,7 @@ function sub_read(name) {
 }
 
 function sub_write(name, r) {
-	let out = '# /etc/rf5g/subs.d/' + name + '.conf — подписка Happ (страница LuCI «Службы → RF5G Toolbox»)\n';
+	let out = '# /etc/rf5g/subs.d/' + name + '.conf — подписка Happ (страница LuCI RF5G Toolbox)\n';
 	for (let k in SUB_KEYS)
 		if (r[k] != null && r[k] != '') out += `${k}='${r[k]}'\n`;
 	let tmp = `${SUBS}/.${name}.conf.tmp`;
@@ -424,6 +424,14 @@ const methods = {
 
 	net_info: {
 		call: function() { return net_info(); }
+	},
+
+	// пункт меню: «Модем», если такой раздел в меню LuCI есть, иначе «Службы» (раздел могли поставить позже)
+	menu_check: {
+		call: function() {
+			if (!stat('/usr/libexec/rf5g-menu')) return { section: null };
+			return { section: trim(sh('/usr/libexec/rf5g-menu 2>/dev/null') ?? '') };
+		}
 	},
 
 	uplink_set: {

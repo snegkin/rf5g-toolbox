@@ -1,0 +1,34 @@
+#!/bin/sh
+# Где пункт RF5G Toolbox в меню LuCI: в разделе «Модем», если такой раздел в меню есть (его заводит
+# luci-app-5gmodem или другой пакет модема), иначе — в «Службах». Смотрит не на пакеты, а на само меню:
+# есть ли в /usr/share/luci/menu.d узел admin/modem с заголовком. Файл меню переписывает только при
+# изменении (и сбрасывает кэш меню LuCI). Печатает modem или services.
+# Зовут: uci-defaults при установке и страница при открытии (раздел могли поставить позже).
+M=/usr/share/luci/menu.d/luci-app-rf5g-toolbox.json
+sec=services
+for f in $(grep -l '"admin/modem"' /usr/share/luci/menu.d/*.json 2>/dev/null); do
+	[ "$f" = $M ] && continue
+	[ -n "$(jsonfilter -i "$f" -e '@["admin/modem"].title' 2>/dev/null)" ] && { sec=modem; break; }
+done
+if [ $sec = modem ]; then node=admin/modem/rf5g; order=90; else node=admin/services/rf5g; order=5; fi
+new=$(cat <<JSON
+{
+	"$node": {
+		"title": "RF5G Toolbox",
+		"order": $order,
+		"action": {
+			"type": "view",
+			"path": "rf5g/main"
+		},
+		"depends": {
+			"acl": [ "luci-app-rf5g-toolbox" ]
+		}
+	}
+}
+JSON
+)
+if [ "$(cat $M 2>/dev/null)" != "$new" ]; then
+	printf '%s\n' "$new" > $M.tmp && mv $M.tmp $M
+	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/ 2>/dev/null
+fi
+echo $sec

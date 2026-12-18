@@ -6,7 +6,7 @@ A toolbox for an OpenWrt router with an LTE/5G modem: VPN for the whole LAN from
 (Remnawave panels) via xray — including under mobile operator **whitelists** — plus modem tools:
 neighbour cell search that checks what is reachable and measures speed, locking onto a chosen cell,
 a SIM guard and restart of a hung modem, and a modem log. Everything is managed from the LuCI page
-“Services → RF5G Toolbox” (English and Russian).
+“Modem → RF5G Toolbox” (without luci-app-5gmodem — “Services → RF5G Toolbox”), in English and Russian.
 
 Built for the surveillance cameras of a garage cooperative: the router with a SIM card sits on site,
 mobile internet is the only option, and the operator keeps switching whitelists on.
@@ -65,7 +65,7 @@ Packages (the repository directory is an OpenWrt feed):
 | Package | Contents |
 |---|---|
 | `rf5g-toolbox` | service `/etc/init.d/rf5g` (xray under procd + nft table `inet rf5g`), `rf5g-update` (subscriptions → config), converter `/usr/share/rf5g/convert.uc`, modem scripts, hotplug, settings `/etc/config/rf5g`, data `/etc/rf5g/` (subscriptions `subs.d/*.conf`, cache, `config.json`) |
-| `luci-app-rf5g-toolbox` | the page “Services → RF5G Toolbox”, rpcd plugin `luci.rf5g`, ACL and menu; the logic lives in the same scripts, the plugin only validates arguments and runs them |
+| `luci-app-rf5g-toolbox` | the page “Modem → RF5G Toolbox” (without luci-app-5gmodem — “Services → RF5G Toolbox”), rpcd plugin `luci.rf5g`, ACL and menu; the logic lives in the same scripts, the plugin only validates arguments and runs them |
 | `luci-i18n-rf5g-toolbox-ru` | Russian translation of the page and progress |
 
 | Command | What it does |

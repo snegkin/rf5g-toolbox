@@ -1,0 +1,4 @@
+#!/bin/sh
+# пункт RF5G Toolbox — в «Модем», если такой раздел в меню LuCI есть, иначе в «Службах» (rf5g-menu)
+[ -x /usr/libexec/rf5g-menu ] && /usr/libexec/rf5g-menu >/dev/null
+exit 0

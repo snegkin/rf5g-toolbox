@@ -1,4 +1,4 @@
-# Страница LuCI «Службы → RF5G Toolbox» (бэкенд — rpcd ucode luci.rf5g). Перевод — po/<язык>/rf5g-toolbox.po.
+# Страница LuCI RF5G Toolbox («Модем» или «Службы») (бэкенд — rpcd ucode luci.rf5g). Перевод — po/<язык>/rf5g-toolbox.po.
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI page for RF5G Toolbox

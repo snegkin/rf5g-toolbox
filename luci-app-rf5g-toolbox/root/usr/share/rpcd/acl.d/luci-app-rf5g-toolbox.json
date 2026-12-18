@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"luci.rf5g": [ "select", "probe_set", "uplink_set", "modem_switch", "pref_set", "sub_save", "sub_enable", "sub_delete", "update_set", "log_set", "upgrade_auto", "job_start", "scan_start", "scan_stop" ]
+				"luci.rf5g": [ "select", "probe_set", "uplink_set", "modem_switch", "pref_set", "sub_save", "sub_enable", "sub_delete", "update_set", "log_set", "upgrade_auto", "menu_check", "job_start", "scan_start", "scan_stop" ]
 			}
 		}
 	}
