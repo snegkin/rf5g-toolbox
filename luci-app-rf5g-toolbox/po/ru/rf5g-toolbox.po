@@ -216,10 +216,6 @@ msgstr "Напрямую ↓ / ↑"
 msgid "Directly through the modem, bypassing the tunnel: the whitelist (ya.ru, gosuslugi.ru, vk.com) and outside it (google.com, 1.1.1.1, github.com), then the tunnel via the bypass server. About a minute."
 msgstr "Напрямую через модем, мимо туннеля: белый список (ya.ru, gosuslugi.ru, vk.com) и вне его (google.com, 1.1.1.1, github.com), затем туннель через сервер обхода. Около минуты."
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:404
-msgid "Disable"
-msgstr "Выключить"
-
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:201
 msgid "Done"
 msgstr "Готово"
@@ -239,10 +235,6 @@ msgstr "ENABLED: 0 или 1"
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:402
 msgid "Edit"
 msgstr "Изменить"
-
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:404
-msgid "Enable"
-msgstr "Включить"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:333
 msgid "Fall back after"
@@ -1490,3 +1482,12 @@ msgstr "перезапуск xray…"
 
 msgid "xray restarted"
 msgstr "xray перезапущен"
+
+msgid "On"
+msgstr "Вкл."
+
+msgid "Enabled — click to disable"
+msgstr "Включена — нажмите, чтобы выключить"
+
+msgid "Disabled — click to enable"
+msgstr "Выключена — нажмите, чтобы включить"

@@ -36,6 +36,16 @@ function tr(tpl, args) {
 // ошибка бэкенда { error: шаблон, args }
 function errText(r) { return tr(r.error, r.args); }
 
+// переключатель (checkbox) для таблицы подписок — в LuCI готового нет
+const SWITCH_CSS = `
+.rf5g-sw { appearance: none; -webkit-appearance: none; width: 2.4em; height: 1.3em; margin: 0; border-radius: 1em;
+	background: #9e9e9e; position: relative; cursor: pointer; vertical-align: middle; transition: background .2s; }
+.rf5g-sw::after { content: ''; position: absolute; top: .15em; left: .15em; width: 1em; height: 1em;
+	border-radius: 50%; background: #fff; transition: left .2s; }
+.rf5g-sw:checked { background: #2e7d32; }
+.rf5g-sw:checked::after { left: 1.25em; }
+.rf5g-sw:disabled { opacity: .5; cursor: wait; }`;
+
 const GROUP_TITLE = {
 	auto: _('auto — lowest latency'),
 	whitelist: _('whitelist — whitelist bypass servers'),
@@ -410,13 +420,18 @@ return view.extend({
 	// ---- подписки ----
 	renderSubs: function(d) {
 		const subs = d.subs || [];
-		const head = [ _('Subscription'), _('Prefix'), _('Server'), _('Last update'), _('Servers'), '' ];
+		const head = [ _('On'), _('Subscription'), _('Prefix'), _('Server'), _('Last update'), _('Servers'), '' ];
 		const rows = subs.map(x => {
 			const note = SUB_NOTE[x.status_text] || x.status_text;
 			const st = x.status ? `${SUB_STATUS[x.status] || x.status} ${fmtTime(x.status_time)}${note ? ` (${note})` : ''}` : '—';
 			const btn = (t, cls, fn) => E('button', { 'class': `cbi-button ${cls}`, 'style': 'margin:0 0 .3em .3em', 'click': ui.createHandlerFn(this, fn) }, t);
-			return E('tr', { 'class': 'tr' }, [
-				E('td', { 'class': 'td left' }, [ E('b', {}, x.name), x.enabled ? '' : E('em', {}, ` (${_('disabled')})`) ]),
+			// переключатель: выключенная подписка не скачивается и в конфиг не входит
+			const sw = E('input', { 'type': 'checkbox', 'class': 'rf5g-sw', 'checked': x.enabled ? '' : null,
+				'title': x.enabled ? _('Enabled — click to disable') : _('Disabled — click to enable'),
+				'change': ev => { ev.target.disabled = true; this.enableSub(x.name, ev.target.checked); } });
+			return E('tr', { 'class': 'tr', 'style': x.enabled ? '' : 'opacity:.6' }, [
+				E('td', { 'class': 'td left', 'style': 'width:1%' }, sw),
+				E('td', { 'class': 'td left' }, E('b', {}, x.name)),
 				E('td', { 'class': 'td left' }, x.prefix || ''),
 				E('td', { 'class': 'td left' }, x.host || ''),
 				E('td', { 'class': 'td left', 'style': x.status == 'fail' || x.status == 'empty' ? 'color:#c62828' : '' }, st),
@@ -424,12 +439,12 @@ return view.extend({
 				E('td', { 'class': 'td right', 'style': 'text-align:right;white-space:nowrap' }, [
 					btn(_('Edit'), 'cbi-button-edit', () => this.editSub(x.name)),
 					btn(_('Check'), 'cbi-button-action', () => this.testSub(x.name)),
-					btn(x.enabled ? _('Disable') : _('Enable'), 'cbi-button-neutral', () => this.enableSub(x.name, !x.enabled)),
 					btn(_('Delete'), 'cbi-button-remove', () => this.deleteSub(x.name))
 				])
 			]);
 		});
 		return E('div', {}, [
+			E('style', {}, SWITCH_CSS),
 			subs.length ? E('table', { 'class': 'table' }, [ E('tr', { 'class': 'tr table-titles' }, head.map(h => E('th', { 'class': 'th left' }, h))), ...rows ])
 				: E('p', {}, _('No subscriptions.')),
 			E('p', {}, E('button', { 'class': 'cbi-button cbi-button-add', 'click': ui.createHandlerFn(this, () => this.editSub(null)) }, _('Add subscription')))
