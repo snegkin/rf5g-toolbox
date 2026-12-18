@@ -514,9 +514,6 @@ msgstr "Поиск прерван, фиксация снята"
 msgid "Search:"
 msgstr "Поиск:"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:286
-msgid "Selected now"
-msgstr "Выбрано сейчас"
 
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:283
@@ -1549,3 +1546,18 @@ msgstr "сейчас выбран группой"
 
 msgid "Version"
 msgstr "Версия"
+
+msgid "directly, without VPN"
+msgstr "напрямую, без VPN"
+
+msgid "(the fastest in the group “%s”)"
+msgstr "(самый быстрый в группе «%s»)"
+
+msgid "(chosen manually)"
+msgstr "(выбран вручную)"
+
+msgid "Traffic goes through"
+msgstr "Трафик идёт через"
+
+msgid "Other groups would pick"
+msgstr "Другие группы выбрали бы"

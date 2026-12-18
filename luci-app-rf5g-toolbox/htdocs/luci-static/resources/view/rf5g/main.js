@@ -331,7 +331,15 @@ return view.extend({
 			isGroup ? '' : E('span', {}, [ _('chosen server:') + ' ', E('b', {}, (v.select || '').replace(/^(wl|rg)\//, '')) ])
 		]);
 		const short = t => t ? t.replace(/^(wl|rg)\//, '') : '—';
-		const now = Object.keys(v.picks || {}).map(g => `${g} → ${short(v.picks[g])}`).join('; ');
+		// через что идёт трафик сейчас: выбранная группа → её лучший сервер, либо выбранный вручную сервер, либо напрямую
+		const isGrp = (v.groups || []).includes(v.select);
+		const via = v.select == 'direct' ? _('directly, without VPN')
+			: isGrp ? [ E('b', {}, short((v.picks || {})[v.select])), ' ', E('span', { 'style': 'opacity:.75' },
+				_('(the fastest in the group “%s”)').format(GROUP_SHORT[v.select] || v.select)) ]
+			: [ E('b', {}, short(v.select)), ' ', E('span', { 'style': 'opacity:.75' }, _('(chosen manually)')) ];
+		// кандидаты остальных групп: куда пойдёт трафик, если переключить группу
+		const cand = Object.keys(v.picks || {}).filter(g => g != v.select).map(g =>
+			E('div', {}, [ E('span', { 'style': 'opacity:.75' }, `${GROUP_SHORT[g] || g}: `), short(v.picks[g]) ]));
 		const alive = (v.servers || []).filter(x => x.alive).length;
 		const port = m.port ? (/^cdc-wdm/.test(m.port) ? `${m.port} (MBIM/QMI)` : _('%s (AT, PPP — sim-guard will restart ModemManager)').format(m.port)) : '—';
 		const modemText = m.present
@@ -341,7 +349,8 @@ return view.extend({
 		return E('div', { 'class': 'rf5g-kv' }, [
 			row('VPN', v.running ? (v.api ? _('running') : _('service started, API does not answer')) : E('b', {}, _('not running'))),
 			row(_('Server group'), (v.servers || []).length ? seg : '—'),
-			row(_('Selected now'), v.api ? (now || '—') : _('xray does not answer')),
+			row(_('Traffic goes through'), v.api || v.select == 'direct' ? via : _('xray does not answer')),
+			...(v.api && cand.length ? [ row(_('Other groups would pick'), cand) ] : []),
 			row(_('Servers answering'), v.api ? _('%d of %d (checked every %d min)').format(alive, (v.servers || []).length, v.probe || 15) : '—'),
 			row(_('Subscriptions'), (v.subs || []).map(x => _('%s (copy %s)').format(x.name, fmtTime(x.cached))).join(', ') || '—'),
 			row(_('Config built'), fmtTime(v.config_mtime)),
