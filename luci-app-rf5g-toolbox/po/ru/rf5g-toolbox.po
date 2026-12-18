@@ -272,9 +272,6 @@ msgstr "Жёсткая фиксация: если эта сота пропадё
 msgid "Interrupted — removing the cell lock"
 msgstr "Прервано — снимаю фиксацию"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:390
-msgid "Last update"
-msgstr "Последнее обновление"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:737
 msgid "List:"
@@ -436,9 +433,6 @@ msgstr "Предпочтительная сота"
 msgid "Preferred cell is off"
 msgstr "Предпочтительная сота выключена"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:390
-msgid "Prefix"
-msgstr "Префикс"
 
 #: luci-app-rf5g-toolbox/root/usr/share/rpcd/ucode/luci.rf5g:61
 msgid "Prefix: latin letters, digits, _ and -, up to 20 characters"
@@ -524,9 +518,6 @@ msgstr "Поиск:"
 msgid "Selected now"
 msgstr "Выбрано сейчас"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:390
-msgid "Server"
-msgstr "Сервер"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:283
 msgid "Server group"
@@ -536,9 +527,6 @@ msgstr "Группа серверов"
 msgid "Server prefix"
 msgstr "Префикс серверов"
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:390
-msgid "Servers"
-msgstr "Серверов"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:354
 msgid "Serving:"
@@ -588,9 +576,6 @@ msgstr "Остановить поиск"
 msgid "Stop the search? The cell lock is removed and the modem restarts."
 msgstr "Остановить поиск? Фиксация соты будет снята, модем перезапустится."
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:390
-msgid "Subscription"
-msgstr "Подписка"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:432
 msgid "Subscription %s"
@@ -1342,8 +1327,6 @@ msgstr "Установить %s"
 msgid "Update available: %s"
 msgstr "Есть обновление: %s"
 
-msgid "RF5G Toolbox update"
-msgstr "Обновление RF5G Toolbox"
 
 msgid "Release"
 msgstr "Релиз"
@@ -1475,8 +1458,6 @@ msgstr "перезапуск xray…"
 msgid "xray restarted"
 msgstr "xray перезапущен"
 
-msgid "On"
-msgstr "Вкл."
 
 msgid "Enabled — click to disable"
 msgstr "Включена — нажмите, чтобы выключить"
@@ -1502,17 +1483,9 @@ msgstr "выбран сервер:"
 msgid "No servers: update subscriptions."
 msgstr "Серверов нет: обновите подписки."
 
-msgid "Type"
-msgstr "Тип"
 
-msgid "Latency"
-msgstr "Задержка"
 
-msgid "Used by group"
-msgstr "Выбран группой"
 
-msgid "Use"
-msgstr "Выбрать"
 
 msgid "whitelist bypass"
 msgstr "обход белых списков"
@@ -1520,26 +1493,14 @@ msgstr "обход белых списков"
 msgid "ordinary"
 msgstr "обычный"
 
-msgid "All"
-msgstr "Все"
 
 msgid "only answering"
 msgstr "только отвечающие"
 
-msgid "sorted by latency when the list is opened or the filter changes"
-msgstr "порядок по задержке — при открытии и смене фильтра"
 
-msgid "answering / in the config"
-msgstr "отвечают / всего в конфиге"
 
-msgid "selected manually"
-msgstr "выбран вручную"
 
-msgid "traffic goes through it now"
-msgstr "трафик идёт через него сейчас"
 
-msgid "Selected"
-msgstr "Выбран"
 
 msgid "VPN servers"
 msgstr "Серверы VPN"
@@ -1561,3 +1522,30 @@ msgstr "сразу после запуска — все разом; отказ �
 
 msgid "Check interval: 1, 5, 15, 30 or 60 min"
 msgstr "Интервал проверки: 1, 5, 15, 30 или 60 мин"
+
+msgid "Other"
+msgstr "Другие"
+
+msgid "search by name"
+msgstr "поиск по названию"
+
+msgid "Group “%s” goes through %s now. Tap a server to use only it."
+msgstr "Группа «%s», сейчас через %s. Нажмите на сервер, чтобы работать только через него."
+
+msgid "Group “%s”. Tap a server to use only it."
+msgstr "Группа «%s». Нажмите на сервер, чтобы работать только через него."
+
+msgid "Only the server %s is used. Pick a group to switch back to automatic choice."
+msgstr "Работает только сервер %s. Выберите группу, чтобы вернуть автоматический выбор."
+
+msgid "%d of %d servers answer"
+msgstr "отвечают %d из %d"
+
+msgid "%d servers"
+msgstr "серверов: %d"
+
+msgid "picked by the group now"
+msgstr "сейчас выбран группой"
+
+msgid "Version"
+msgstr "Версия"

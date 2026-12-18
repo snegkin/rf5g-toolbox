@@ -37,6 +37,53 @@ function tr(tpl, args) {
 // ошибка бэкенда { error: шаблон, args }
 function errText(r) { return tr(r.error, r.args); }
 
+// вёрстка страницы: сетки вместо таблиц (тема на телефоне раскладывает .table по ячейке в строку),
+// список серверов группами, как в Happ
+const PAGE_CSS = `
+.rf5g-kv { display: grid; grid-template-columns: minmax(9em, 28%) 1fr; gap: .5em 1em; align-items: baseline; }
+.rf5g-kv > .k { opacity: .75; }
+.rf5g-act { display: grid; grid-template-columns: auto 1fr; gap: .5em 1em; align-items: center; }
+.rf5g-act > button { width: 100%; white-space: nowrap; }
+.rf5g-act > span { opacity: .8; }
+.rf5g-row { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; margin: .4em 0; }
+.rf5g-sub { display: flex; flex-wrap: wrap; gap: .4em 1em; align-items: center; padding: .7em 0;
+	border-bottom: 1px solid rgba(128,128,128,.25); }
+.rf5g-sub .main { flex: 1 1 18em; min-width: 0; }
+.rf5g-sub .meta { opacity: .75; font-size: 92%; overflow-wrap: anywhere; }
+.rf5g-sub .btns { display: flex; flex-wrap: wrap; gap: .3em; }
+.rf5g-grp { border: 1px solid rgba(128,128,128,.3); border-radius: 8px; margin: .5em 0; overflow: hidden; }
+.rf5g-grp > .h { display: flex; align-items: center; gap: .6em; padding: .6em .8em; cursor: pointer; user-select: none;
+	background: rgba(128,128,128,.08); }
+.rf5g-grp > .h .t { flex: 1; min-width: 0; font-weight: bold; }
+.rf5g-grp > .h .s { opacity: .75; white-space: nowrap; font-size: 90%; }
+.rf5g-grp > .h .a { display: inline-block; transition: transform .15s; }
+.rf5g-grp.closed > .h .a { transform: rotate(-90deg); }
+.rf5g-grp.closed > .b { display: none; }
+.rf5g-srv { display: flex; align-items: center; gap: .7em; padding: .55em .8em; border-top: 1px solid rgba(128,128,128,.15);
+	cursor: pointer; }
+.rf5g-srv:hover { background: rgba(128,128,128,.1); }
+.rf5g-srv .m { flex: none; width: 1.1em; height: 1.1em; border-radius: 50%; border: 2px solid rgba(128,128,128,.6); box-sizing: border-box; }
+.rf5g-srv.sel .m { border-color: #2e7d32; background: radial-gradient(#2e7d32 40%, transparent 45%); }
+.rf5g-srv.act { background: rgba(46,125,50,.13); }
+.rf5g-srv.busy { opacity: .5; pointer-events: none; }
+.rf5g-srv .n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rf5g-srv .g { display: block; font-size: 80%; opacity: .7; }
+.rf5g-srv .g:empty { display: none; }
+.rf5g-page h4 { margin-top: 1.2em; }
+.rf5g-srv .d { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 4.5em; text-align: right; }
+.rf5g-wide { overflow-x: auto; }
+.rf5g-wide table { border-collapse: collapse; width: 100%; }
+.rf5g-wide th, .rf5g-wide td { padding: .45em .6em; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(128,128,128,.2); }
+.rf5g-wide th { white-space: nowrap; font-weight: bold; }
+@media (max-width: 700px) {
+	.rf5g-kv { grid-template-columns: 1fr; gap: 0; }
+	.rf5g-kv > .k { font-size: 85%; margin-top: .7em; }
+	.rf5g-act { grid-template-columns: 1fr; gap: .2em; }
+	.rf5g-act > span { white-space: normal !important; font-size: 88%; margin-bottom: .7em; }
+	.rf5g-page select, .rf5g-page input.cbi-input-text { max-width: 100% !important; }
+	.rf5g-page select { width: 100% !important; }
+}`;
+
 const GROUP_TITLE = {
 	auto: _('auto — lowest latency'),
 	whitelist: _('whitelist — whitelist bypass servers'),
@@ -261,10 +308,7 @@ function prefStateText(p) {
 }
 
 function row(title, value) {
-	return E('tr', { 'class': 'tr' }, [
-		E('td', { 'class': 'td left', 'style': 'width:30%' }, title),
-		E('td', { 'class': 'td left' }, value)
-	]);
+	return [ E('div', { 'class': 'k' }, title), E('div', { 'class': 'v' }, value) ];
 }
 
 return view.extend({
@@ -275,9 +319,9 @@ return view.extend({
 	// ---- состояние ----
 	renderStatus: function(st) {
 		const v = st.vpn || {}, m = st.modem || {}, s = st.scan || {};
-		// группы — кнопками (выбранная подсвечена); отдельный сервер выбирается в таблице «Серверы VPN»
+		// группы — кнопками (выбранная подсвечена); отдельный сервер — на вкладке «Серверы VPN»
 		const isGroup = (v.groups || []).includes(v.select);
-		const seg = E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.3em;align-items:center' }, [
+		const seg = E('div', { 'class': 'rf5g-row', 'style': 'margin:0' }, [
 			...(v.groups || []).map(g => E('button', {
 				'class': 'cbi-button ' + (g == v.select ? 'cbi-button-positive' : 'cbi-button-neutral'),
 				'style': g == v.select ? 'font-weight:bold' : '',
@@ -294,7 +338,7 @@ return view.extend({
 			? `${m.model || _('modem')}: ${m.state || '?'}${m.failed && m.failed != '--' ? ` (${m.failed})` : ''}; ` +
 			  _('%s, %s, signal %s%%').format(m.operator || OPS[m.operator_code] || m.operator_code || _('operator ?'), m.tech || '?', m.signal || '?')
 			: _('ModemManager does not see a modem');
-		return E('table', { 'class': 'table' }, [
+		return E('div', { 'class': 'rf5g-kv' }, [
 			row('VPN', v.running ? (v.api ? _('running') : _('service started, API does not answer')) : E('b', {}, _('not running'))),
 			row(_('Server group'), (v.servers || []).length ? seg : '—'),
 			row(_('Selected now'), v.api ? (now || '—') : _('xray does not answer')),
@@ -305,64 +349,106 @@ return view.extend({
 			row(_('Modem'), modemText),
 			row(_('Modem port'), port),
 			row(_('Cell lock'), s.locked ? `${lockText(s.locked)}${s.active ? ` (${_('search in progress')})` : ''}` : _('none'))
-		]);
+		].flat());
 	},
 
-	// ---- серверы VPN: таблица строится один раз, при опросе меняются только ячейки (ничего не сворачивается) ----
+	// ---- серверы VPN, как в Happ: группы по подписке и типу (сворачиваются), строка — сервер, нажатие — выбрать.
+	// Список строится один раз; при опросе меняются только задержки и отметки (ничего не сворачивается и не прыгает) ----
+	srvGroupOf: function(tag) {
+		const name = tag.replace(/^(wl|rg)\//, ''), wl = tag.startsWith('wl/');
+		const pfx = (this.subPfx || []).find(p => name.startsWith(p + ' '));
+		return { key: `${pfx || ''}|${wl ? 'wl' : 'rg'}`, sub: pfx || _('Other'), wl,
+			name: pfx ? name.slice(pfx.length + 1) : name };
+	},
+
 	drawServers: function(v) {
 		this.srvV = v;
-		const list = (v.servers || []).slice().sort((a, b) =>
-			(b.alive - a.alive) || ((b.alive && a.alive) ? a.delay - b.delay : 0) || a.tag.localeCompare(b.tag));
 		this.srvKey = (v.servers || []).map(x => x.tag).sort().join('\n');
 		this.srvRows = new Map();
-		if (!list.length) {
+		this.srvGroups = new Map();
+		this.grpOpen = this.grpOpen || {};
+		if (!(v.servers || []).length) {
 			this.srvBox.replaceChildren(E('p', {}, _('No servers: update subscriptions.')));
 			return;
 		}
-		const fbtn = (k, t) => E('button', {
-			'class': 'cbi-button ' + (this.srvFilter == k ? 'cbi-button-positive' : 'cbi-button-neutral'),
-			'click': () => { this.srvFilter = k; this.drawServers(this.srvV); }
-		}, t);
+		const active = (v.groups || []).includes(v.select) ? (v.picks || {})[v.select] : v.select;
+		const groups = [];
+		for (const x of v.servers) {
+			const g = this.srvGroupOf(x.tag);
+			let G = this.srvGroups.get(g.key);
+			if (!G) {
+				G = { key: g.key, wl: g.wl, rows: [],
+					title: `${g.sub} — ${g.wl ? _('whitelist bypass') : _('ordinary')}`,
+					stat: E('span', { 'class': 's' }), body: E('div', { 'class': 'b' }) };
+				this.srvGroups.set(g.key, G);
+				groups.push(G);
+			}
+			// название целиком (переносится), под ним — какие группы сейчас ведут через сервер
+			const r = { tag: x.tag, name: g.name, g: E('span', { 'class': 'g' }), d: E('span', { 'class': 'd' }) };
+			r.el = E('div', { 'class': 'rf5g-srv', 'title': x.tag, 'click': () => this.pickServer(r) },
+				[ E('span', { 'class': 'm' }), E('span', { 'class': 'n' }, [ g.name, r.g ]), r.d ]);
+			G.rows.push(r);
+			this.srvRows.set(x.tag, r);
+			// по умолчанию раскрыта группа, через сервер которой идёт трафик или выбранный вручную
+			if (!(g.key in this.grpOpen) && (x.tag == active || x.tag == v.select)) this.grpOpen[g.key] = true;
+		}
+		// обход белых списков — первыми
+		groups.sort((a, b) => (b.wl - a.wl) || a.title.localeCompare(b.title));
+		for (const G of groups) {
+			G.el = E('div', { 'class': 'rf5g-grp' + (this.grpOpen[G.key] ? '' : ' closed') }, [
+				E('div', { 'class': 'h', 'click': () => {
+					this.grpOpen[G.key] = !this.grpOpen[G.key];
+					G.el.classList.toggle('closed', !this.grpOpen[G.key]);
+					if (this.grpOpen[G.key]) this.sortGroup(G);
+				} }, [ E('span', { 'class': 'a' }, '▾'), E('span', { 'class': 't' }, G.title), G.stat ]),
+				G.body ]);
+		}
+		this.srvSearch = this.srvSearch || '';
+		const search = E('input', { 'class': 'cbi-input-text', 'type': 'text', 'placeholder': _('search by name'),
+			'value': this.srvSearch, 'style': 'flex:1 1 12em;min-width:0',
+			'input': ev => { this.srvSearch = ev.target.value; this.updateServers(this.srvV); } });
 		const aliveCb = E('input', { 'type': 'checkbox', 'checked': this.srvAlive ? '' : null,
 			'change': ev => { this.srvAlive = ev.target.checked; this.updateServers(this.srvV); } });
-		const tb = E('table', { 'class': 'table' }, [
-			E('tr', { 'class': 'tr table-titles' }, [
-				E('th', { 'class': 'th', 'style': 'width:1.5em' }, ''),
-				E('th', { 'class': 'th' }, _('Server')),
-				E('th', { 'class': 'th' }, _('Type')),
-				E('th', { 'class': 'th' }, _('Latency')),
-				E('th', { 'class': 'th' }, _('Used by group')),
-				E('th', { 'class': 'th' }, '')
-			])
-		]);
-		for (const x of list) {
-			const r = {
-				mark: E('td', { 'class': 'td' }),
-				delay: E('span'),
-				picked: E('td', { 'class': 'td left' }),
-				btn: E('button', { 'class': 'cbi-button cbi-button-action', 'click': ui.createHandlerFn(this, 'setGroup', x.tag) }, _('Use'))
-			};
-			r.tr = E('tr', { 'class': 'tr' }, [
-				r.mark,
-				E('td', { 'class': 'td left' }, x.tag.replace(/^(wl|rg)\//, '')),
-				E('td', { 'class': 'td left' }, x.tag.startsWith('wl/') ? _('whitelist bypass') : _('ordinary')),
-				E('td', { 'class': 'td left' }, r.delay),
-				r.picked,
-				E('td', { 'class': 'td right' }, r.btn)
-			]);
-			r.wl = x.tag.startsWith('wl/');
-			this.srvRows.set(x.tag, r);
-			tb.appendChild(r.tr);
-		}
 		this.srvBox.replaceChildren(E('div', {}, [
-			E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.3em;align-items:center;margin-bottom:.5em' }, [
-				fbtn('all', _('All')), fbtn('wl', _('Whitelist bypass')), fbtn('rg', _('Ordinary')),
-				E('label', { 'style': 'margin-left:1em;display:inline-flex;gap:.3em;align-items:center' }, [ aliveCb, _('only answering') ]),
-				E('span', { 'style': 'margin-left:auto;opacity:.7' }, _('sorted by latency when the list is opened or the filter changes'))
-			]),
-			tb
+			E('div', { 'class': 'rf5g-row' }, [ search,
+				E('label', { 'style': 'display:inline-flex;gap:.4em;align-items:center;white-space:nowrap' }, [ aliveCb, _('only answering') ]) ]),
+			...groups.map(G => G.el)
 		]));
+		for (const G of groups) this.sortGroup(G);
 		this.updateServers(v);
+	},
+
+	// порядок в группе: отвечающие по задержке, потом остальные — при построении и при раскрытии группы
+	sortGroup: function(G) {
+		const by = {};
+		for (const x of this.srvV.servers || []) by[x.tag] = x;
+		G.rows.sort((a, b) => {
+			const x = by[a.tag] || {}, y = by[b.tag] || {};
+			return (!!y.alive - !!x.alive) || ((x.alive && y.alive) ? x.delay - y.delay : 0) || a.name.localeCompare(b.name);
+		});
+		G.body.replaceChildren(...G.rows.map(r => r.el));
+	},
+
+	pickServer: function(r) {
+		if (r.tag == this.srvV?.select) return;
+		r.el.classList.add('busy');
+		return this.setGroup(r.tag).finally(() => r.el.classList.remove('busy'));
+	},
+
+		// группы кнопками над списком серверов (как в «Состоянии»)
+	renderGroups: function(v) {
+		if (!(v.servers || []).length) return '';
+		const now = (v.groups || []).includes(v.select) ? (v.picks || {})[v.select] : null;
+		return E('div', {}, [
+			E('div', { 'class': 'rf5g-row' }, (v.groups || []).map(g => E('button', {
+				'class': 'cbi-button ' + (g == v.select ? 'cbi-button-positive' : 'cbi-button-neutral'),
+				'style': g == v.select ? 'font-weight:bold' : '', 'title': GROUP_TITLE[g] || g,
+				'click': ui.createHandlerFn(this, 'setGroup', g) }, GROUP_SHORT[g] || g))),
+			E('p', { 'style': 'opacity:.8;margin:.2em 0 .6em' }, (v.groups || []).includes(v.select)
+				? (now ? _('Group “%s” goes through %s now. Tap a server to use only it.').format(GROUP_SHORT[v.select] || v.select, now.replace(/^(wl|rg)\//, ''))
+					: _('Group “%s”. Tap a server to use only it.').format(GROUP_SHORT[v.select] || v.select))
+				: _('Only the server %s is used. Pick a group to switch back to automatic choice.').format((v.select || '').replace(/^(wl|rg)\//, '')))
+		]);
 	},
 
 	// как часто xray проверяет серверы: каждая проверка — соединение с каждым сервером (трафик LTE)
@@ -386,25 +472,32 @@ return view.extend({
 		const pickedBy = {};
 		for (const g in v.picks || {}) (pickedBy[v.picks[g]] = pickedBy[v.picks[g]] || []).push(GROUP_SHORT[g] || g);
 		const active = (v.groups || []).includes(v.select) ? (v.picks || {})[v.select] : v.select;
+		const q = (this.srvSearch || '').trim().toLowerCase();
 		for (const c of this.subCnt || []) {
 			const mine = (v.servers || []).filter(x => x.tag.replace(/^(wl|rg)\//, '').startsWith(c.pfx));
 			if (!mine.length) continue;
-			c.el.textContent = v.api ? `${mine.filter(x => x.alive).length} / ${mine.length}` : `${mine.length}`;
-			c.el.title = _('answering / in the config');
+			c.el.textContent = v.api ? _('%d of %d servers answer').format(mine.filter(x => x.alive).length, mine.length)
+				: _('%d servers').format(mine.length);
 		}
 		for (const [ tag, r ] of this.srvRows) {
 			const x = byTag[tag];
-			const show = (this.srvFilter == 'all' || (this.srvFilter == 'wl') == r.wl) && (!this.srvAlive || x.alive);
-			r.tr.style.display = show ? '' : 'none';
-			r.tr.style.fontWeight = tag == active ? 'bold' : '';
-			r.tr.style.background = tag == active ? 'rgba(46,125,50,.12)' : '';
-			r.mark.textContent = tag == v.select ? '●' : (tag == active ? '○' : '');
-			r.mark.title = tag == v.select ? _('selected manually') : (tag == active ? _('traffic goes through it now') : '');
-			r.delay.textContent = x.alive ? _('%s ms').format(x.delay) : _('no answer');
-			r.delay.style.color = delayColor(x);
-			r.picked.textContent = (pickedBy[tag] || []).join(', ');
-			r.btn.disabled = tag == v.select;
-			r.btn.textContent = tag == v.select ? _('Selected') : _('Use');
+			r.el.style.display = (!this.srvAlive || x.alive) && (!q || r.name.toLowerCase().includes(q)) ? '' : 'none';
+			r.el.classList.toggle('sel', tag == v.select);
+			r.el.classList.toggle('act', tag == active);
+			r.d.textContent = x.alive ? _('%s ms').format(x.delay) : _('no answer');
+			r.d.style.color = delayColor(x);
+			r.g.textContent = (pickedBy[tag] || []).join(', ');
+			r.g.title = r.g.textContent ? _('picked by the group now') : '';
+		}
+		for (const G of this.srvGroups.values()) {
+			const xs = G.rows.map(r => byTag[r.tag]), ok = xs.filter(x => x.alive);
+			const best = ok.length ? Math.min(...ok.map(x => x.delay)) : null;
+			G.stat.textContent = `${ok.length}/${xs.length}` + (best != null ? ` · ${_('%s ms').format(best)}` : '');
+			// при поиске — раскрыть группы с найденным, пустые скрыть
+			const shown = G.rows.some(r => r.el.style.display != 'none');
+			G.el.style.display = shown ? '' : 'none';
+			if (q) G.el.classList.toggle('closed', !shown);
+			else G.el.classList.toggle('closed', !this.grpOpen[G.key]);
 		}
 	},
 
@@ -433,7 +526,7 @@ return view.extend({
 		this.cellServing = E('div', {}, '');
 		return E('div', {}, [
 			this.cellServing,
-			E('p', {}, [ _('Neighbours:'), ' ', this.cellPick, ' ',
+			E('div', { 'class': 'rf5g-row' }, [ _('Neighbours:'), ' ', this.cellPick, ' ',
 				E('button', { 'class': 'cbi-button cbi-button-action', 'title': _('Refresh neighbours (polls the modem)'), 'style': 'font-size:120%;padding:2px 10px',
 					'click': ui.createHandlerFn(this, 'loadCell') }, '↻') ]),
 			E('h4', {}, _('Preferred cell')),
@@ -448,10 +541,10 @@ return view.extend({
 			E('p', {}, [ E('b', {}, _('State:')), ' ', this.prefState ]),
 			E('p', {}, E('button', { 'class': 'cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, 'savePref') }, _('Save'))),
 			E('h4', {}, _('Remove cell lock')),
-			E('div', { 'style': 'display:grid;grid-template-columns:auto 1fr;gap:.5em 1em;align-items:center' }, [
-				E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'white-space:nowrap',
+			E('div', { 'class': 'rf5g-act' }, [
+				E('button', { 'class': 'cbi-button cbi-button-action',
 					'click': ui.createHandlerFn(this, 'runJob', 'unlock') }, JOBS.unlock),
-				E('span', { 'style': 'opacity:.8' }, JOB_HINT.unlock + ' ' +
+				E('span', {}, JOB_HINT.unlock + ' ' +
 					_('The preferred cell (if on) locks the modem again within 2 minutes — switch it off first.')) ])
 		]);
 	},
@@ -508,26 +601,27 @@ return view.extend({
 	renderSubs: function(d) {
 		const subs = d.subs || [];
 		this.subCnt = [];
-		const head = [ _('On'), _('Subscription'), _('Prefix'), _('Server'), _('Last update'), _('Servers'), '' ];
+		this.subPfx = subs.map(x => x.prefix).filter(x => x);
 		const rows = subs.map(x => {
 			const note = SUB_NOTE[x.status_text] || x.status_text;
 			const st = x.status ? `${SUB_STATUS[x.status] || x.status} ${fmtTime(x.status_time)}${note ? ` (${note})` : ''}` : '—';
-			const btn = (t, cls, fn) => E('button', { 'class': `cbi-button ${cls}`, 'style': 'margin:0 0 .3em .3em', 'click': ui.createHandlerFn(this, fn) }, t);
+			const btn = (t, cls, fn) => E('button', { 'class': `cbi-button ${cls}`, 'click': ui.createHandlerFn(this, fn) }, t);
 			// переключатель: выключенная подписка не скачивается и в конфиг не входит
 			const sw = E('input', { 'type': 'checkbox', 'checked': x.enabled ? '' : null,
 				'title': x.enabled ? _('Enabled — click to disable') : _('Disabled — click to enable'),
 				'change': ev => { ev.target.disabled = true; this.enableSub(x.name, ev.target.checked); } });
-			// серверов: «отвечают / всего в конфиге» (обновляется опросом), без конфига — число из подписки
-			const cnt = E('span', {}, x.servers ? `${x.servers}` : (x.cached ? _('copy %s').format(fmtTime(x.cached)) : '—'));
+			// серверов: «отвечают N из M» (обновляется опросом), без конфига — число из подписки
+			const cnt = E('span', {}, x.servers ? _('%d servers').format(x.servers) : (x.cached ? _('copy %s').format(fmtTime(x.cached)) : ''));
 			if (x.prefix) this.subCnt.push({ el: cnt, pfx: x.prefix + ' ' });
-			return E('tr', { 'class': 'tr', 'style': x.enabled ? '' : 'opacity:.6' }, [
-				E('td', { 'class': 'td left', 'style': 'width:1%' }, sw),
-				E('td', { 'class': 'td left' }, E('b', {}, x.name)),
-				E('td', { 'class': 'td left' }, x.prefix || ''),
-				E('td', { 'class': 'td left' }, x.host || ''),
-				E('td', { 'class': 'td left', 'style': x.status == 'fail' || x.status == 'empty' ? 'color:#c62828' : '' }, st),
-				E('td', { 'class': 'td left' }, cnt),
-				E('td', { 'class': 'td right', 'style': 'text-align:right;white-space:nowrap' }, [
+			const bad = x.status == 'fail' || x.status == 'empty';
+			return E('div', { 'class': 'rf5g-sub', 'style': x.enabled ? '' : 'opacity:.6' }, [
+				sw,
+				E('div', { 'class': 'main' }, [
+					E('div', {}, [ E('b', {}, x.name), x.prefix && x.prefix != x.name ? E('span', { 'style': 'opacity:.75' }, ` · ${x.prefix}`) : '',
+						' · ', cnt ]),
+					E('div', { 'class': 'meta' }, [ x.host || '', x.host ? ' · ' : '', E('span', { 'style': bad ? 'color:#c62828' : '' }, st) ])
+				]),
+				E('div', { 'class': 'btns' }, [
 					btn(_('Edit'), 'cbi-button-edit', () => this.editSub(x.name)),
 					btn(_('Check'), 'cbi-button-action', () => this.testSub(x.name)),
 					btn(_('Delete'), 'cbi-button-remove', () => this.deleteSub(x.name))
@@ -535,9 +629,9 @@ return view.extend({
 			]);
 		});
 		return E('div', {}, [
-			subs.length ? E('table', { 'class': 'table' }, [ E('tr', { 'class': 'tr table-titles' }, head.map(h => E('th', { 'class': 'th left' }, h))), ...rows ])
+			subs.length ? E('div', {}, rows)
 				: E('p', {}, _('No subscriptions.')),
-			E('p', {}, E('button', { 'class': 'cbi-button cbi-button-add', 'click': ui.createHandlerFn(this, () => this.editSub(null)) }, _('Add subscription')))
+			E('p', { 'style': 'margin-top:.8em' }, E('button', { 'class': 'cbi-button cbi-button-add', 'click': ui.createHandlerFn(this, () => this.editSub(null)) }, _('Add subscription')))
 		]);
 	},
 
@@ -726,7 +820,7 @@ return view.extend({
 			speedText(r.tdown, r.tup, _('through the tunnel: download / upload (camera video goes as upload)'))
 		] : [ '', '' ]) : [];
 		const target = r.target == 'без фиксации' ? E('em', {}, _('without lock')) : r.target.replace(/^- /, 'EARFCN ').replace(/^(\d+) (\d+)$/, 'PCI $1 / $2');
-		return E('tr', { 'class': 'tr' }, [
+		return E('tr', {}, [
 			target,
 			chip(h[0], h[1], r.held == 'нет' ? _('the network moved the modem off the locked cell; the row shows where to') : ''),
 			E('span', {}, [ E('b', {}, `PCI ${r.pci}`), ` / ${r.earfcn} / ${r.band}`, r.enb ? E('br') : '', r.enb ? E('small', {}, `eNB ${r.enb}`) : '' ]),
@@ -734,7 +828,7 @@ return view.extend({
 			ok ? chip(v[0], v[1]) : '—',
 			E('span', {}, wl), E('span', {}, ex), tun, ...speed,
 			r.url ? E('a', { 'href': r.url, 'target': '_blank', 'rel': 'noreferrer', 'style': 'white-space:nowrap' }, _('tower ↗')) : ''
-		].map(c => E('td', { 'class': 'td left' }, c)));
+		].map(c => E('td', {}, c)));
 	},
 
 	resultTable: function(rows) {
@@ -746,9 +840,10 @@ return view.extend({
 			[DIRECT]: _('download / upload through the modem bypassing the tunnel, %s s per measurement: cloudflare; if blocked by the whitelist — download from the Yandex CDN (ya)').format(SPEED_T),
 			[TUNNEL]: _('download / upload through the tunnel, %s s per measurement, if it came up on this cell; upload matters most for cameras').format(SPEED_T)
 		};
-		return E('table', { 'class': 'table' }, [ E('tr', { 'class': 'tr table-titles' },
-			head.map(x => E('th', { 'class': 'th left', 'style': 'white-space:nowrap', 'title': hint[x] || '' }, x))),
-			...rows.map(r => this.resultRow(r)) ]);
+		// широкая таблица — с прокруткой вбок (на телефоне тема разложила бы .table по ячейке в строку)
+		return E('div', { 'class': 'rf5g-wide' }, E('table', {}, [ E('tr', {},
+			head.map(x => E('th', { 'title': hint[x] || '' }, x))),
+			...rows.map(r => this.resultRow(r)) ]));
 	},
 
 	renderResults: function(rows) {
@@ -843,6 +938,7 @@ return view.extend({
 		if (this.tick % 6 == 0) this.reloadSubs();
 		return callStatus().then(st => {
 			this.statusBox.replaceChildren(this.renderStatus(st));
+			this.grpBox.replaceChildren(this.renderGroups(st.vpn || {}));
 			this.updateServers(st.vpn || {});
 			this.prefState.textContent = prefStateText(st.pref);
 			const s = st.scan || {};
@@ -862,6 +958,7 @@ return view.extend({
 		this.subsBox.replaceChildren(this.renderSubs(subs));
 		this.statusBox = E('div');
 		this.srvBox = E('div');
+		this.grpBox = E('div');
 		this.srvFilter = 'all';
 		this.jobOut = E('div', { 'style': 'margin:.3em 0' });
 		this.scanProgress = E('div');
@@ -875,11 +972,12 @@ return view.extend({
 			E('option', { 'value': 'speed' }, _('maximum speed'))
 		]);
 		this.scanMax = E('input', { 'class': 'cbi-input-text', 'type': 'number', 'min': 1, 'max': 30, 'value': 12, 'style': 'width:7em;min-width:7em' });
-		this.scanList = E('input', { 'class': 'cbi-input-text', 'placeholder': _('empty — all neighbours; or 241:200 429:3048 / 100 3400'), 'style': 'width:28em' });
+		this.scanList = E('input', { 'class': 'cbi-input-text', 'placeholder': _('empty — all neighbours; or 241:200 429:3048 / 100 3400'), 'style': 'width:28em;max-width:100%' });
 		this.btnStart = E('button', { 'class': 'cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, 'startScan') }, _('Start search'));
 		this.btnStop = E('button', { 'class': 'cbi-button cbi-button-reset', 'click': ui.createHandlerFn(this, 'stopScan') }, _('Stop'));
 
 		this.statusBox.replaceChildren(this.renderStatus(st));
+		this.grpBox.replaceChildren(this.renderGroups(st.vpn || {}));
 		this.drawServers(st.vpn || {});
 		const prefBox = this.renderPref(st.pref);
 
@@ -892,55 +990,57 @@ return view.extend({
 		// соседи — один опрос модема при открытии страницы (дальше — кнопкой: AT на DW5821e не дёргать часто)
 		this.loadCell();
 
-		return E('div', {}, [
-			E('h2', {}, 'RF5G Toolbox'),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Status')),
+		// вкладки LuCI (выбранная запоминается); в каждой — свой раздел
+		const tab = (name, title, nodes) => E('div', { 'data-tab': name, 'data-tab-title': title },
+			E('div', { 'class': 'cbi-section' }, nodes));
+		const tabs = E('div', {}, [
+			tab('status', _('Status'), [
 				this.statusBox,
-				// действия: кнопка слева, рядом — что она делает в одну строку (не влезло — «…», целиком в подсказке),
-				// иначе двухстрочное описание раздвигает кнопки неровно
+				// действия: кнопка слева, рядом — что она делает в одну строку (не влезло — «…», целиком в подсказке);
+				// на телефоне описание под кнопкой
 				E('h4', {}, _('Actions')),
-				E('div', { 'style': 'display:grid;grid-template-columns:auto 1fr;gap:.5em 1em;align-items:center;margin-bottom:.5em' },
+				E('div', { 'class': 'rf5g-act', 'style': 'margin-bottom:.5em' },
 					JOB_BUTTONS.flatMap(n => [
-						E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'width:100%;white-space:nowrap',
-							'click': ui.createHandlerFn(this, 'runJob', n) }, JOBS[n]),
-						E('span', { 'style': 'opacity:.8;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', 'title': JOB_HINT[n] }, JOB_HINT[n])
+						E('button', { 'class': 'cbi-button cbi-button-action', 'click': ui.createHandlerFn(this, 'runJob', n) }, JOBS[n]),
+						E('span', { 'style': 'min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', 'title': JOB_HINT[n] }, JOB_HINT[n])
 					])),
 				this.jobOut
 			]),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('VPN servers')),
+			tab('servers', _('VPN servers'), [
+				this.grpBox,
 				this.renderProbe(st.vpn || {}),
 				this.srvBox
 			]),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Subscriptions')),
+			tab('subs', _('Subscriptions'), [
 				this.subsBox,
 				E('h4', {}, _('Update')),
 				this.renderUpdate(upd)
 			]),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Cell')),
-				prefBox
-			]),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Neighbour cell search')),
+			tab('cell', _('Cell'), [ prefBox ]),
+			tab('scan', _('Neighbour cell search'), [
 				E('p', { 'class': 'cbi-section-descr' },
 					_('The modem locks onto neighbour cells one by one. The “no restrictions” test checks sites from the whitelist ' +
 					'and outside it on each cell (1.5–3 minutes per cell). “Maximum speed” does the same plus download and upload ' +
 					'measurements, directly and through the tunnel (2.5–4 minutes per cell). The connection drops meanwhile; the lock is removed at the end.')),
-				E('p', {}, [ _('Looking for:'), ' ', this.scanTest, ' ', _('Mode:'), ' ', this.scanMode, ' ', _('at most'), ' ', this.scanMax, ' ', _('cells.') ]),
-				E('p', {}, [ _('List:'), ' ', this.scanList ]),
-				E('p', {}, [ this.btnStart, ' ', this.btnStop ]),
+				E('div', { 'class': 'rf5g-row' }, [ _('Looking for:'), this.scanTest ]),
+				E('div', { 'class': 'rf5g-row' }, [ _('Mode:'), this.scanMode ]),
+				E('div', { 'class': 'rf5g-row' }, [ _('at most'), this.scanMax, _('cells.') ]),
+				E('div', { 'class': 'rf5g-row' }, [ _('List:'), this.scanList ]),
+				E('div', { 'class': 'rf5g-row' }, [ this.btnStart, this.btnStop ]),
 				this.scanProgress,
 				E('h4', {}, _('Results')),
 				this.resultsBox
 			]),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('RF5G Toolbox update')),
-				this.renderUpgrade(st.version)
-			])
+			tab('upgrade', _('Version'), [ this.renderUpgrade(st.version) ])
 		]);
+		// меню вкладок встаёт перед их контейнером — нужен родитель
+		const page = E('div', { 'class': 'rf5g-page' }, [
+			E('style', {}, PAGE_CSS),
+			E('h2', {}, 'RF5G Toolbox'),
+			tabs
+		]);
+		ui.tabs.initTabGroup(tabs.childNodes);
+		return page;
 	},
 
 	handleSaveApply: null,
