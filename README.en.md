@@ -111,6 +111,15 @@ added from the LuCI page. When installed over the previous version (`happ-vpn`),
 moves subscriptions, cache, settings and cron jobs to the new paths and removes the old files. The zashboard panel
 (sing-box Clash API) is gone: an update from 1.0.x removes it, the server is picked on the LuCI page.
 
+## Upgrading from 1.0.x (sing-box) to 1.1 (xray)
+
+Since 1.1 the tunnel runs on xray instead of sing-box. The `xray-core` package (about 10 MB) comes from the
+OpenWrt repository, and under LTE whitelists downloads.openwrt.org is blocked: upgrade with the page button
+while the router has ordinary internet (Wi-Fi, wired). Otherwise the install fails and 1.0.x stays.
+After the upgrade sing-box is not needed: `apk del sing-box` (or `opkg remove sing-box`) frees ~40 MB.
+On 128 MB flash sing-box and xray do not fit together — run `apk del sing-box` first, then
+`tools/install.sh` from a computer. The zashboard panel is removed; servers are picked on the LuCI page.
+
 ## Installing without building, modem setup
 
 From a computer over SSH, directory `tools/` (menus and messages in Russian):
