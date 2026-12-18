@@ -16,7 +16,8 @@ mobile internet is the only option, and the operator keeps switching whitelists 
 - **VPN for the LAN.** A subscription is downloaded in the Happ format (xray JSON) with the headers of the
   device that already holds a slot in it (HWID). These are xray configs already, so the servers are taken as
   they are and everything that works in Happ works here (current Reality, `finalmask` fragmentation); a ucode
-  script adds tproxy, server checks and groups around them. Groups: `auto` (the fastest of the servers that
+  script adds tproxy, server checks (at start, then every 15 min; the interval is set on the page) and
+  groups around them. Groups: `auto` (the fastest of the servers that
   answer — under whitelists it switches to bypass servers by itself), `whitelist`, `regular`, `direct`; any
   server can be picked by hand, even one that fails the check — on the page (groups as buttons, servers in the
   “VPN servers” table with latency) or with `rf5g-select`.

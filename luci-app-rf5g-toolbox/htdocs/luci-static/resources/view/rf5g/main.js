@@ -25,6 +25,7 @@ const callSubSave = rpc.declare({ object: 'luci.rf5g', method: 'sub_save',
 const callSubEnable = rpc.declare({ object: 'luci.rf5g', method: 'sub_enable', params: [ 'name', 'enabled' ] });
 const callSubDelete = rpc.declare({ object: 'luci.rf5g', method: 'sub_delete', params: [ 'name' ] });
 const callUpdGet = rpc.declare({ object: 'luci.rf5g', method: 'update_get' });
+const callProbeSet = rpc.declare({ object: 'luci.rf5g', method: 'probe_set', params: [ 'minutes' ] });
 const callUpdSet = rpc.declare({ object: 'luci.rf5g', method: 'update_set', params: [ 'hours', 'timeout_direct', 'timeout_tunnel', 'via_tunnel' ] });
 const callJobStartArg = rpc.declare({ object: 'luci.rf5g', method: 'job_start', params: [ 'name', 'arg' ] });
 const callResults = rpc.declare({ object: 'luci.rf5g', method: 'results' });
@@ -297,7 +298,7 @@ return view.extend({
 			row('VPN', v.running ? (v.api ? _('running') : _('service started, API does not answer')) : E('b', {}, _('not running'))),
 			row(_('Server group'), (v.servers || []).length ? seg : '—'),
 			row(_('Selected now'), v.api ? (now || '—') : _('xray does not answer')),
-			row(_('Servers answering'), v.api ? _('%d of %d (checked by xray once a minute)').format(alive, (v.servers || []).length) : '—'),
+			row(_('Servers answering'), v.api ? _('%d of %d (checked every %d min)').format(alive, (v.servers || []).length, v.probe || 15) : '—'),
 			row(_('Subscriptions'), (v.subs || []).map(x => _('%s (copy %s)').format(x.name, fmtTime(x.cached))).join(', ') || '—'),
 			row(_('Config built'), fmtTime(v.config_mtime)),
 			row(_('Default route'), st.wan || '—'),
@@ -362,6 +363,17 @@ return view.extend({
 			tb
 		]));
 		this.updateServers(v);
+	},
+
+	// как часто xray проверяет серверы: каждая проверка — соединение с каждым сервером (трафик LTE)
+	renderProbe: function(v) {
+		const cur = v.probe || 15;
+		const sel = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto;max-width:none',
+			'change': ev => callProbeSet(+ev.target.value).then(r => ui.addNotification(null,
+				E('p', r.ok ? _('Check interval saved, xray restarts') : errText(r)), r.ok ? 'info' : 'warning')) },
+			[ 1, 5, 15, 30, 60 ].map(m => E('option', { 'value': m, 'selected': m == cur ? '' : null }, _('every %d min').format(m))));
+		return E('p', {}, [ _('Check servers:'), ' ', sel, ' ',
+			E('span', { 'style': 'opacity:.7' }, _('right after start — all at once; a dead server is noticed at the next check')) ]);
 	},
 
 	updateServers: function(v) {
@@ -898,6 +910,7 @@ return view.extend({
 			]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('VPN servers')),
+				this.renderProbe(st.vpn || {}),
 				this.srvBox
 			]),
 			E('div', { 'class': 'cbi-section' }, [

@@ -5,7 +5,8 @@
 // до PER_REMARK на пункт подписки (обход — до 30). Теги: «wl/<имя> #n» — обход белых списков
 // («глушилок», «ОБХОД», «БС»), «rg/<имя> #n» — остальные.
 // Группы — балансировщики leastPing: auto (все), whitelist (wl/), regular (rg/); задержки меряет
-// burstObservatory (проверки разнесены по минуте — без всплеска соединений через модем).
+// burstObservatory: при старте все серверы разом, дальше раз в RF5G_PROBE минут (vpn.probe, по умолчанию 15),
+// проверки разнесены по интервалу случайно — без всплеска соединений через модем.
 // Куда идёт трафик LAN — правило main: группа, direct или один сервер; выбор — RF5G_SELECT
 // (из /etc/config/rf5g, vpn.select), на лету его меняет rf5g-select через API xray.
 import { readfile } from 'fs';
@@ -95,6 +96,11 @@ balancer('whitelist', [ 'wl/' ], wl);
 balancer('regular', [ 'rg/' ], rg);
 
 // правило main: группа (balancerTag), direct или сервер (outboundTag)
+// интервал проверки серверов, мин; частые — по 2 замера за круг, редкие — по одному (иначе круг вдвое длиннее)
+let probe = int(getenv('RF5G_PROBE') ?? 15);
+if (!(probe in [ 1, 5, 15, 30, 60 ]))
+	probe = 15;
+
 let sel = getenv('RF5G_SELECT') ?? 'auto';
 if (!(sel in groups) && sel != 'direct' && !tags[sel])
 	sel = 'auto';
@@ -113,7 +119,7 @@ let cfg = {
 	metrics: { tag: 'metrics', listen: METRICS },
 	burstObservatory: {
 		subjectSelector: [ 'wl/', 'rg/' ],
-		pingConfig: { destination: TEST_URL, interval: '1m', sampling: 2, timeout: '5s' }
+		pingConfig: { destination: TEST_URL, interval: `${probe}m`, sampling: probe < 5 ? 2 : 1, timeout: '5s' }
 	},
 	inbounds: [
 		{ tag: 'tproxy-in', listen: '::', port: TPROXY_PORT, protocol: 'dokodemo-door',

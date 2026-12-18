@@ -1456,8 +1456,6 @@ msgstr "xray не отвечает"
 msgid "Servers answering"
 msgstr "Отвечают серверы"
 
-msgid "%d of %d (checked by xray once a minute)"
-msgstr "%d из %d (xray проверяет раз в минуту)"
 
 msgid "Selected: %s"
 msgstr "Выбрано: %s"
@@ -1545,3 +1543,21 @@ msgstr "Выбран"
 
 msgid "VPN servers"
 msgstr "Серверы VPN"
+
+msgid "%d of %d (checked every %d min)"
+msgstr "%d из %d (проверка раз в %d мин)"
+
+msgid "Check interval saved, xray restarts"
+msgstr "Интервал проверки сохранён, xray перезапускается"
+
+msgid "every %d min"
+msgstr "раз в %d мин"
+
+msgid "Check servers:"
+msgstr "Проверять серверы:"
+
+msgid "right after start — all at once; a dead server is noticed at the next check"
+msgstr "сразу после запуска — все разом; отказ сервера заметен на следующей проверке"
+
+msgid "Check interval: 1, 5, 15, 30 or 60 min"
+msgstr "Интервал проверки: 1, 5, 15, 30 или 60 мин"

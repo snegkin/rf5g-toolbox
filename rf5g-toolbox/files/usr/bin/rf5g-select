@@ -1,7 +1,7 @@
 #!/bin/sh
 # Куда идёт трафик LAN: группа серверов, direct или один сервер (xray, без перезапуска).
 #   rf5g-select                — что выбрано и какой сервер сейчас у каждой группы
-#   rf5g-select list           — серверы: тег<TAB>жив (1/0)<TAB>задержка, мс (проверка xray раз в минуту)
+#   rf5g-select list           — серверы: тег<TAB>жив (1/0)<TAB>задержка, мс (проверка xray раз в vpn.probe мин, по умолчанию 15)
 #   rf5g-select <цель>         — auto | whitelist | regular | direct | тег сервера («wl/…», «rg/…»)
 # Выбор хранится в /etc/config/rf5g (vpn.select): его берёт сборка конфига (rf5g-update), и он же
 # правится в готовом /etc/rf5g/config.json — переживает перезапуск. В работающем xray правило main

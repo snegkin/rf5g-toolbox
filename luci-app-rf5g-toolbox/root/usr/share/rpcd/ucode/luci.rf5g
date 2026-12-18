@@ -200,6 +200,7 @@ const methods = {
 					running: trim(sh('/etc/init.d/rf5g running >/dev/null 2>&1 && echo yes')) == 'yes',
 					api: x.api,
 					select: (() => { let c = cursor(); c.load('rf5g'); return c.get('rf5g', 'vpn', 'select') ?? 'auto'; })(),
+					probe: (() => { let c = cursor(); c.load('rf5g'); return +(c.get('rf5g', 'vpn', 'probe') ?? 15); })(),
 					picks: x.picks,
 					groups: [ ...x.groups, 'direct' ],
 					servers: x.servers,
@@ -272,6 +273,28 @@ const methods = {
 			let out = trim(sh(`/usr/bin/rf5g-select '${g}' 2>&1; echo "rc=$?"`));
 			let ok = match(out, /rc=0$/) != null;
 			return { ok, code: ok ? null : replace(out, /\s*rc=[0-9]+$/, '') };
+		}
+	},
+
+	// интервал проверки серверов (мин): в uci (для следующих сборок конфига) и сразу в конфиг xray с перезапуском
+	probe_set: {
+		args: { minutes: 15 },
+		call: function(req) {
+			let m = int(req.args?.minutes);
+			if (!(m in [ 1, 5, 15, 30, 60 ])) return err('Check interval: 1, 5, 15, 30 or 60 min');
+			if (!stat('/etc/config/rf5g')) writefile('/etc/config/rf5g', '');
+			let c = cursor(); c.load('rf5g');
+			c.set('rf5g', 'vpn', 'vpn');
+			c.set('rf5g', 'vpn', 'probe', `${m}`);
+			c.save('rf5g'); c.commit('rf5g');
+			let x = json(readfile(XCONF) ?? 'null');
+			if (x?.burstObservatory?.pingConfig) {
+				x.burstObservatory.pingConfig.interval = `${m}m`;
+				x.burstObservatory.pingConfig.sampling = m < 5 ? 2 : 1;
+				writefile(`${XCONF}.tmp`, sprintf('%.J\n', x));
+				system(`mv ${XCONF}.tmp ${XCONF} && /etc/init.d/rf5g restart >/dev/null 2>&1 &`);
+			}
+			return { ok: true };
 		}
 	},
 
