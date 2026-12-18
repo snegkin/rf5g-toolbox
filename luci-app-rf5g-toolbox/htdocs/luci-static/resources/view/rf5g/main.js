@@ -346,33 +346,10 @@ return view.extend({
 	// ---- состояние ----
 	renderStatus: function(st) {
 		const v = st.vpn || {};
-		// группы — кнопками (выбранная подсвечена); отдельный сервер — на вкладке «Серверы VPN»
-		const isGroup = (v.groups || []).includes(v.select);
-		const seg = E('div', { 'class': 'rf5g-row', 'style': 'margin:0' }, [
-			...(v.groups || []).map(g => E('button', {
-				'class': 'cbi-button ' + (g == v.select ? 'cbi-button-positive' : 'cbi-button-neutral'),
-				'style': g == v.select ? 'font-weight:bold' : '',
-				'title': GROUP_TITLE[g] || g,
-				'click': ui.createHandlerFn(this, 'setGroup', g)
-			}, GROUP_SHORT[g] || g)),
-			isGroup ? '' : E('span', {}, [ _('chosen server:') + ' ', E('b', {}, (v.select || '').replace(/^(wl|rg)\//, '')) ])
-		]);
-		const short = t => t ? t.replace(/^(wl|rg)\//, '') : '—';
-		// через что идёт трафик сейчас: выбранная группа → её лучший сервер, либо выбранный вручную сервер, либо напрямую
-		const isGrp = (v.groups || []).includes(v.select);
-		const via = v.select == 'direct' ? _('directly, without VPN')
-			: isGrp ? [ E('b', {}, short((v.picks || {})[v.select])), ' ', E('span', { 'style': 'opacity:.75' },
-				_('(the fastest in the group “%s”)').format(GROUP_SHORT[v.select] || v.select)) ]
-			: [ E('b', {}, short(v.select)), ' ', E('span', { 'style': 'opacity:.75' }, _('(chosen manually)')) ];
-		// кандидаты остальных групп: куда пойдёт трафик, если переключить группу
-		const cand = Object.keys(v.picks || {}).filter(g => g != v.select).map(g =>
-			E('div', {}, [ E('span', { 'style': 'opacity:.75' }, `${GROUP_SHORT[g] || g}: `), short(v.picks[g]) ]));
 		const alive = (v.servers || []).filter(x => x.alive).length;
 		return E('div', { 'class': 'rf5g-kv' }, [
 			row('VPN', v.running ? (v.api ? _('running') : _('service started, API does not answer')) : E('b', {}, _('not running'))),
-			row(_('Server group'), (v.servers || []).length ? seg : '—'),
-			row(_('Traffic goes through'), v.api || v.select == 'direct' ? via : _('xray does not answer')),
-			...(v.api && cand.length ? [ row(_('Other groups would pick'), cand) ] : []),
+			row(_('Traffic goes through'), (v.servers || []).length ? this.groupPicker(v) : '—'),
 			row(_('Servers answering'), v.api ? _('%d of %d (checked every %d min)').format(alive, (v.servers || []).length, v.probe || 15) : '—'),
 			row(_('Subscriptions'), (v.subs || []).length ? tabLink('subs', (v.subs || []).map(x => _('%s (copy %s)').format(x.name, fmtTime(x.cached))).join(', '))
 				: tabLink('subs', _('add'))),
@@ -552,21 +529,29 @@ return view.extend({
 	},
 
 		// группы кнопками над списком серверов (как в «Состоянии»)
+	// выбор, через что идёт трафик: строки-переключатели (как серверы в списке). Группа — с сервером, который
+	// она сейчас выбрала; отмечено то, через что идёт трафик; выбран сервер вручную — отдельная отмеченная строка
+	// над списком серверов — тот же выбор и подсказка
 	renderGroups: function(v) {
 		if (!(v.servers || []).length) return '';
-		const now = (v.groups || []).includes(v.select) ? (v.picks || {})[v.select] : null;
-		return E('div', {}, [
-			E('div', { 'class': 'rf5g-row' }, (v.groups || []).map(g => E('button', {
-				'class': 'cbi-button ' + (g == v.select ? 'cbi-button-positive' : 'cbi-button-neutral'),
-				'style': g == v.select ? 'font-weight:bold' : '', 'title': GROUP_TITLE[g] || g,
-				'click': ui.createHandlerFn(this, 'setGroup', g) }, GROUP_SHORT[g] || g))),
-			E('div', { 'style': 'margin:.2em 0 .6em' }, (v.groups || []).includes(v.select)
-				? (now ? _('Group “%s” goes through %s now. Tap a server to use only it.').format(GROUP_SHORT[v.select] || v.select, now.replace(/^(wl|rg)\//, ''))
-					: _('Group “%s”. Tap a server to use only it.').format(GROUP_SHORT[v.select] || v.select))
-				: [ _('Only the server %s is used.').format((v.select || '').replace(/^(wl|rg)\//, '')), ' ',
-					E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'margin-left:.3em',
-						'click': ui.createHandlerFn(this, 'setGroup', 'auto') }, _('Back to “Auto”')),
-					E('div', { 'style': 'font-size:90%;opacity:.8;margin-top:.3em' }, _('Tapping the selected server again also returns to “Auto”.')) ])
+		return E('div', { 'style': 'margin-bottom:.8em' }, [ this.groupPicker(v),
+			E('div', { 'style': 'font-size:90%;opacity:.8;margin-top:.4em' },
+				_('Tap a server below to use only it; tap it again or a group above to return to automatic choice.')) ]);
+	},
+
+	groupPicker: function(v) {
+		const short = t => t ? t.replace(/^(wl|rg)\//, '') : '';
+		const manual = !(v.groups || []).includes(v.select) && v.select != 'direct' ? v.select : null;
+		const opt = (sel, title, sub, click, tip) => E('div', { 'class': 'rf5g-srv' + (sel ? ' sel act' : ''), 'title': tip || '',
+			'click': click }, [ E('span', { 'class': 'm' }), E('span', { 'class': 'n' }, [ E('b', {}, title),
+				sub ? E('span', { 'class': 'g', 'style': 'font-size:92%' }, sub) : '' ]) ]);
+		const pick = g => ev => { ev.currentTarget.classList.add('busy'); this.setGroup(g); };
+		return E('div', { 'class': 'rf5g-grp', 'style': 'margin:0;max-width:40em' }, [
+			...(v.groups || []).map(g => opt(g == v.select, GROUP_SHORT[g] || g,
+				g == 'direct' ? '' : (v.api ? short((v.picks || {})[g]) || _('no server answers') : _('xray does not answer')),
+				g == v.select ? null : pick(g), GROUP_TITLE[g])),
+			manual ? opt(true, _('Chosen manually'), short(manual), () => goTab('servers'),
+				_('Another server — on the “VPN servers” tab; tap a group to return to automatic choice')) : ''
 		]);
 	},
 

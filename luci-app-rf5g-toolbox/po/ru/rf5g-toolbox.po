@@ -516,9 +516,6 @@ msgstr "Поиск:"
 
 
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:283
-msgid "Server group"
-msgstr "Группа серверов"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:65
 msgid "Server prefix"
@@ -1471,8 +1468,6 @@ msgstr "Обычные"
 msgid "Without VPN"
 msgstr "Без VPN"
 
-msgid "chosen server:"
-msgstr "выбран сервер:"
 
 msgid "No servers: update subscriptions."
 msgstr "Серверов нет: обновите подписки."
@@ -1523,11 +1518,7 @@ msgstr "Другие"
 msgid "search by name"
 msgstr "поиск по названию"
 
-msgid "Group “%s” goes through %s now. Tap a server to use only it."
-msgstr "Группа «%s», сейчас через %s. Нажмите на сервер, чтобы работать только через него."
 
-msgid "Group “%s”. Tap a server to use only it."
-msgstr "Группа «%s». Нажмите на сервер, чтобы работать только через него."
 
 
 msgid "%d of %d servers answer"
@@ -1542,20 +1533,12 @@ msgstr "сейчас выбран группой"
 msgid "Version"
 msgstr "Версия"
 
-msgid "directly, without VPN"
-msgstr "напрямую, без VPN"
 
-msgid "(the fastest in the group “%s”)"
-msgstr "(самый быстрый в группе «%s»)"
 
-msgid "(chosen manually)"
-msgstr "(выбран вручную)"
 
 msgid "Traffic goes through"
 msgstr "Трафик идёт через"
 
-msgid "Other groups would pick"
-msgstr "Другие группы выбрали бы"
 
 msgid "no connection"
 msgstr "нет связи"
@@ -1617,11 +1600,14 @@ msgstr "luci-app-5gmodem не установлен"
 msgid "No such modem"
 msgstr "Нет такого модема"
 
-msgid "Only the server %s is used."
-msgstr "Работает только сервер %s."
+msgid "Tap a server below to use only it; tap it again or a group above to return to automatic choice."
+msgstr "Нажмите на сервер ниже, чтобы работать только через него; повторное нажатие или группа выше — обратно к автоматическому выбору."
 
-msgid "Back to “Auto”"
-msgstr "Вернуть «Авто»"
+msgid "no server answers"
+msgstr "ни один сервер не отвечает"
 
-msgid "Tapping the selected server again also returns to “Auto”."
-msgstr "Повторное нажатие на выбранный сервер тоже возвращает «Авто»."
+msgid "Chosen manually"
+msgstr "Выбран вручную"
+
+msgid "Another server — on the “VPN servers” tab; tap a group to return to automatic choice"
+msgstr "Другой сервер — на вкладке «Серверы VPN»; нажмите на группу, чтобы вернуть автоматический выбор"
