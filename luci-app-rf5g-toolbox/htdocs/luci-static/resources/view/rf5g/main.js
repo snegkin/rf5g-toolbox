@@ -304,6 +304,8 @@ function openProgress(title, poll, opts) {
 const HELD = {
 	'да': [ _('held'), C.ok ], 'нет': [ _('moved'), C.warn ], 'нет_рег': [ _('no registration'), C.bad ], 'отказ': [ _('modem refused'), C.bad ]
 };
+// в таблице — значком (слова съедали место у полезных столбцов), слово — в подсказке и легенде
+const HELD_ICON = { 'да': [ '✓', IC.ok ], 'нет': [ '↷', IC.warn ], 'нет_рег': [ '✕', IC.bad ], 'отказ': [ '✕', IC.bad ] };
 const VERDICT = { 'ОТКРЫТО': [ _('no restrictions'), C.ok ], 'БЕЛЫЙ_СПИСОК': [ _('whitelist'), C.warn ], 'НЕТ_ИНТЕРНЕТА': [ _('no internet'), C.bad ] };
 // фиксация из /etc/cell-scan.locked: «pref|manual|scan PCI|- EARFCN»
 // с источником: режим «Сота» управляет только фиксацией «предпочтительная», ручную и поиска он не трогает
@@ -1142,11 +1144,12 @@ return view.extend({
 		const use = !ok || !r.pci ? '' : k == this.prefSaved ? chip(_('preferred cell now'), C.ok)
 			: E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'white-space:nowrap',
 				'title': _('Make this cell the preferred one'), 'click': ui.createHandlerFn(this, 'usePref', r) }, _('Use this cell'));
+		// цель и сота — без переносов внутри (на телефоне узкие столбцы ломали «PCI 159 / 3400» по слогам)
 		return E('tr', {}, [
 			use,
-			target,
-			chip(h[0], h[1], r.held == 'нет' ? _('the network moved the modem off the locked cell; the row shows where to') : ''),
-			E('span', {}, [ E('b', {}, `PCI ${r.pci}`), ` / ${r.earfcn} / ${r.band}`, r.enb ? E('br') : '', r.enb ? E('small', {}, `eNB ${r.enb}`) : '' ]),
+			E('span', { 'style': 'white-space:nowrap' }, target),
+			icon(...(HELD_ICON[r.held] || [ '?', IC.gray ]), h[0] + (r.held == 'нет' ? ' — ' + _('the network moved the modem off the locked cell; the row shows where to') : '')),
+			E('span', { 'style': 'white-space:nowrap' }, [ E('b', {}, `PCI ${r.pci}`), ` / ${r.earfcn} / ${r.band}`, r.enb ? E('br') : '', r.enb ? E('small', {}, `eNB ${r.enb}`) : '' ]),
 			signalText(r.rsrp, r.sinr),
 			ok ? chip(v[0], v[1]) : '—',
 			E('span', {}, wl), E('span', {}, ex), tun, ...speed,
@@ -1160,6 +1163,7 @@ return view.extend({
 		const head = [ '', _('Target'), _('Lock'), _('Cell'), _('Signal'), _('Mode'), _('Whitelist'), _('Outside the list'), _('Tunnel'),
 			...(this.speedCols ? [ DIRECT, TUNNEL ] : []), '4cells' ];
 		const hint = {
+			[_('Lock')]: _('whether the modem stayed on the locked cell: ✓ held, ↷ the network moved it elsewhere, ✕ no registration or the modem refused'),
 			[DIRECT]: _('download / upload through the modem bypassing the tunnel, %s s per measurement: cloudflare; if blocked by the whitelist — download from the Yandex CDN (ya)').format(SPEED_T),
 			[TUNNEL]: _('download / upload through the tunnel, %s s per measurement, if it came up on this cell; upload matters most for cameras').format(SPEED_T)
 		};
@@ -1206,6 +1210,11 @@ return view.extend({
 				[ icon('✓', IC.ok), _('answered (HTTP code in the tooltip)') ],
 				[ icon('!', IC.warn), _('answered with an error') ],
 				[ icon('✕', IC.bad), _('no answer') ]
+			]),
+			group(_('Lock'), '', [
+				[ icon('✓', IC.ok), _('held') ],
+				[ icon('↷', IC.warn), _('the network moved the modem off the locked cell; the row shows where to') ],
+				[ icon('✕', IC.bad), _('no registration') + ' / ' + _('modem refused') ]
 			]),
 			group(_('Cell mode'), '', [
 				[ chip(_('no restrictions'), C.ok), _('something outside the whitelist opened') ],

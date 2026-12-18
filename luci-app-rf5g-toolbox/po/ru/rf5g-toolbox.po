@@ -1794,3 +1794,6 @@ msgstr "Выбрать"
 
 msgid "“Use this cell” in a row makes the cell preferred right away; its settings are above."
 msgstr "«Выбрать» в строке сразу делает соту предпочтительной; её настройки — выше."
+
+msgid "whether the modem stayed on the locked cell: ✓ held, ↷ the network moved it elsewhere, ✕ no registration or the modem refused"
+msgstr "удержался ли модем на зафиксированной соте: ✓ удержалась, ↷ сеть увела на другую, ✕ нет регистрации или модем отказал"
