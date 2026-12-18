@@ -1611,3 +1611,84 @@ msgstr "Выбран вручную"
 
 msgid "Another server — on the “VPN servers” tab; tap a group to return to automatic choice"
 msgstr "Другой сервер — на вкладке «Серверы VPN»; нажмите на группу, чтобы вернуть автоматический выбор"
+
+msgid "interface"
+msgstr "интерфейс"
+
+msgid "tunnel"
+msgstr "туннель"
+
+msgid "USB errors in dmesg: %s"
+msgstr "ошибок USB в dmesg: %s"
+
+msgid "connected"
+msgstr "подключён"
+
+msgid "disconnected"
+msgstr "отключён"
+
+msgid "router started (%s)"
+msgstr "роутер запущен (%s)"
+
+msgid "state"
+msgstr "состояние"
+
+msgid "boot"
+msgstr "загрузка"
+
+msgid "mode"
+msgstr "режим"
+
+msgid "last 300 lines"
+msgstr "последние 300 строк"
+
+msgid "last 2000 lines"
+msgstr "последние 2000 строк"
+
+msgid "whole file"
+msgstr "весь файл"
+
+msgid "modem-log writes the modem state every 5 minutes and every USB connect or disconnect to /root/modem.log; the file survives reboots. Problems are highlighted: interface down, tunnel did not answer, modem left USB."
+msgstr "modem-log пишет состояние модема раз в 5 минут и каждое подключение и отключение USB в /root/modem.log; файл переживает перезагрузку. Проблемы выделены: интерфейс down, туннель не ответил, модем ушёл с USB."
+
+msgid "All"
+msgstr "Все"
+
+msgid "Events"
+msgstr "События"
+
+msgid "Problems"
+msgstr "Проблемы"
+
+msgid "Download"
+msgstr "Скачать"
+
+msgid "Period"
+msgstr "Период"
+
+msgid "Router boots"
+msgstr "Загрузок роутера"
+
+msgid "Modem left USB"
+msgstr "Модем ушёл с USB"
+
+msgid "State checks"
+msgstr "Проверок состояния"
+
+msgid "%d, interface down: %d, tunnel did not answer: %d"
+msgstr "%d, интерфейс down: %d, туннель не ответил: %d"
+
+msgid "The log is empty yet."
+msgstr "Журнал пока пуст."
+
+
+
+
+msgid "No lines for this filter."
+msgstr "Нет строк для этого фильтра."
+
+msgid "Modem log"
+msgstr "Журнал модема"
+
+msgid "Lines: 0–50000"
+msgstr "Строк: 0–50000"

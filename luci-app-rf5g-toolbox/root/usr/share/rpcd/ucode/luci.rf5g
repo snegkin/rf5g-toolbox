@@ -363,6 +363,20 @@ const methods = {
 		}
 	},
 
+	// журнал модема (modem-log): последние N строк, 0 — весь файл (до 1 МБ, дальше он уходит в modem.log.1)
+	modem_log: {
+		args: { lines: 300 },
+		call: function(req) {
+			let n = int(req.args?.lines ?? 300);
+			if (!(n >= 0 && n <= 50000)) return err('Lines: 0–50000');
+			const LOG = '/root/modem.log';
+			let st = stat(LOG);
+			if (!st) return { lines: [], size: 0 };
+			let t = n ? sh(`tail -n ${n} ${LOG}`) : readfile(LOG);
+			return { lines: filter(split(t ?? '', '\n'), l => length(l)), size: st.size, old: !!stat(`${LOG}.1`) };
+		}
+	},
+
 	net_info: {
 		call: function() { return net_info(); }
 	},

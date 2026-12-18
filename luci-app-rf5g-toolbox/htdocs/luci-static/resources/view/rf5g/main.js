@@ -21,6 +21,7 @@ const callPrefSet = rpc.declare({ object: 'luci.rf5g', method: 'pref_set', param
 const callNetInfo = rpc.declare({ object: 'luci.rf5g', method: 'net_info' });
 const callUplinkSet = rpc.declare({ object: 'luci.rf5g', method: 'uplink_set', params: [ 'iface' ] });
 const callModemSwitch = rpc.declare({ object: 'luci.rf5g', method: 'modem_switch', params: [ 'path' ] });
+const callModemLog = rpc.declare({ object: 'luci.rf5g', method: 'modem_log', params: [ 'lines' ] });
 const callSubs = rpc.declare({ object: 'luci.rf5g', method: 'subs_list' });
 const callSubGet = rpc.declare({ object: 'luci.rf5g', method: 'sub_get', params: [ 'name' ] });
 const callSubSave = rpc.declare({ object: 'luci.rf5g', method: 'sub_save',
@@ -75,7 +76,9 @@ const PAGE_CSS = `
 .rf5g-page h4 { margin-top: 1.2em; }
 .rf5g-srv .d { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 4.5em; text-align: right; }
 .rf5g-wide { overflow-x: auto; }
-.rf5g-wide table { border-collapse: collapse; width: 100%; }
+.rf5g-wide table { border-collapse: collapse; width: 100%; display: table !important; }
+.rf5g-wide tr { display: table-row !important; }
+.rf5g-wide th, .rf5g-wide td { display: table-cell !important; }
 .rf5g-wide th, .rf5g-wide td { padding: .45em .6em; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(128,128,128,.2); }
 .rf5g-wide th { white-space: nowrap; font-weight: bold; }
 @media (max-width: 700px) {
@@ -334,6 +337,29 @@ const FEATURES = [
 	_('Update from GitHub releases right from this page')
 ];
 
+// строка журнала модема: «ГГГГ-ММ-ДД ЧЧ:ММ:СС вид остальное»; st — поля ключ=значение
+function parseLogLine(l) {
+	const m = l.match(/^(\S+ \S+) (\S+) ?(.*)$/);
+	if (!m) return { time: '', kind: '?', text: l, raw: l };
+	const r = { time: m[1], kind: m[2], text: m[3], raw: l, kv: {} };
+	for (const t of m[3].split(' ')) { const i = t.indexOf('='); if (i > 0) r.kv[t.slice(0, i)] = t.slice(i + 1); }
+	if (r.kind == 'st') {
+		const k = r.kv, iff = (k.if || '').split('/');
+		r.bad = iff[0] == 'down' || (k.tun && k.tun != '204') || (k.mm && k.mm != 'connected');
+		r.text = [ k.mm, k.tech, k.q ? `${k.q} %` : '', k.rsrp ? `RSRP ${k.rsrp}` : '',
+			iff[0] ? `${k.iface || _('interface')} ${iff[0]}${iff[1] ? ` ${iff[1]}` : ''}` : '',
+			k.tun ? `${_('tunnel')} ${k.tun}` : '', k.usberr && k.usberr != '0' ? _('USB errors in dmesg: %s').format(k.usberr) : '',
+			k.dev ? `USB ${k.dev}` : '' ].filter(x => x).join(' · ');
+	}
+	else if (r.kind == 'usb') {
+		r.bad = / remove /.test(` ${r.text} `);
+		r.text = r.text.replace(/^add /, _('connected') + ' ').replace(/^remove /, _('disconnected') + ' ');
+	}
+	else if (r.kind == 'boot') r.text = _('router started (%s)').format(r.kv.uptime || '');
+	return r;
+}
+const LOG_KIND = { st: _('state'), usb: 'USB', boot: _('boot'), mode: _('mode') };
+
 function row(title, value) {
 	return [ E('div', { 'class': 'k' }, title), E('div', { 'class': 'v' }, value) ];
 }
@@ -531,6 +557,68 @@ return view.extend({
 		// группы кнопками над списком серверов (как в «Состоянии»)
 	// выбор, через что идёт трафик: строки-переключатели (как серверы в списке). Группа — с сервером, который
 	// она сейчас выбрала; отмечено то, через что идёт трафик; выбран сервер вручную — отдельная отмеченная строка
+	// ---- журнал модема ----
+	renderLog: function() {
+		this.logFilter = this.logFilter || 'all';
+		this.logN = this.logN || 300;
+		this.logSum = E('div', { 'class': 'rf5g-kv', 'style': 'margin-bottom:.8em' });
+		this.logBox = E('div');
+		const fbtn = (k, t) => E('button', { 'class': 'cbi-button ' + (this.logFilter == k ? 'cbi-button-positive' : 'cbi-button-neutral'),
+			'data-f': k, 'click': ev => {
+				this.logFilter = k;
+				ev.target.parentNode.querySelectorAll('button[data-f]').forEach(b => b.className = 'cbi-button ' + (b.dataset.f == k ? 'cbi-button-positive' : 'cbi-button-neutral'));
+				this.drawLog();
+			} }, t);
+		const nSel = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto', 'change': ev => { this.logN = +ev.target.value; this.loadLog(); } },
+			[ [ 300, _('last 300 lines') ], [ 2000, _('last 2000 lines') ], [ 0, _('whole file') ] ].map(([ v, t ]) =>
+				E('option', { 'value': v, 'selected': v == this.logN ? '' : null }, t)));
+		return E('div', {}, [
+			E('p', { 'class': 'cbi-section-descr' }, _('modem-log writes the modem state every 5 minutes and every USB connect or disconnect ' +
+				'to /root/modem.log; the file survives reboots. Problems are highlighted: interface down, tunnel did not answer, modem left USB.')),
+			this.logSum,
+			E('div', { 'class': 'rf5g-row' }, [ fbtn('all', _('All')), fbtn('events', _('Events')), fbtn('bad', _('Problems')), nSel,
+				E('button', { 'class': 'cbi-button cbi-button-action', 'click': ui.createHandlerFn(this, 'loadLog') }, '↻'),
+				E('button', { 'class': 'cbi-button cbi-button-neutral', 'click': ui.createHandlerFn(this, 'downloadLog') }, _('Download')) ]),
+			this.logBox
+		]);
+	},
+
+	loadLog: function() {
+		return callModemLog(this.logN).then(r => {
+			this.logRows = (r.lines || []).map(parseLogLine);
+			this.drawLog();
+		});
+	},
+
+	drawLog: function() {
+		const rows = this.logRows || [];
+		const st = rows.filter(r => r.kind == 'st');
+		const cnt = f => rows.filter(f).length;
+		this.logSum.replaceChildren(...(rows.length ? [
+			row(_('Period'), `${rows[0].time} — ${rows[rows.length - 1].time}`),
+			row(_('Router boots'), `${cnt(r => r.kind == 'boot')}`),
+			row(_('Modem left USB'), `${cnt(r => r.kind == 'usb' && r.bad)}`),
+			row(_('State checks'), _('%d, interface down: %d, tunnel did not answer: %d').format(st.length,
+				st.filter(r => (r.kv.if || '').startsWith('down')).length, st.filter(r => r.kv.tun && r.kv.tun != '204').length))
+		].flat() : [ E('div', {}, _('The log is empty yet.')) ]));
+		const f = this.logFilter;
+		const shown = rows.filter(r => f == 'all' || (f == 'events' && r.kind != 'st') || (f == 'bad' && r.bad)).reverse();
+		// записи, а не таблица: тема на телефоне раскладывает любую таблицу по ячейке в строку
+		this.logBox.replaceChildren(shown.length ? E('div', {}, shown.slice(0, 2000).map(r =>
+			E('div', { 'style': `padding:.4em 0;border-bottom:1px solid rgba(128,128,128,.2);${r.bad ? 'color:#e57373' : ''}` }, [
+				E('div', { 'style': 'font-size:88%;opacity:.8' }, [ r.time, ' · ', E('b', {}, LOG_KIND[r.kind] || r.kind) ]),
+				E('div', {}, r.text) ])))
+			: E('p', {}, _('No lines for this filter.')));
+	},
+
+	downloadLog: function() {
+		return callModemLog(0).then(r => {
+			const a = E('a', { 'href': URL.createObjectURL(new Blob([ (r.lines || []).join('\n') + '\n' ], { type: 'text/plain' })),
+				'download': 'modem.log' });
+			document.body.appendChild(a); a.click(); a.remove();
+		});
+	},
+
 	// над списком серверов — тот же выбор и подсказка
 	renderGroups: function(v) {
 		if (!(v.servers || []).length) return '';
@@ -1044,6 +1132,7 @@ return view.extend({
 			this.statusBox.replaceChildren(this.renderStatus(st));
 			this.updateNet(st);
 			if (this.tick % 6 == 3) this.loadNet();
+			if (this.tick % 12 == 7) this.loadLog();
 			this.grpBox.replaceChildren(this.renderGroups(st.vpn || {}));
 			this.updateServers(st.vpn || {});
 			this.prefState.textContent = prefStateText(st.pref);
@@ -1086,6 +1175,7 @@ return view.extend({
 		const netBox = this.renderNet();
 		this.updateNet(st);
 		this.loadNet();
+		this.loadLog();
 		this.grpBox.replaceChildren(this.renderGroups(st.vpn || {}));
 		this.drawServers(st.vpn || {});
 		const prefBox = this.renderPref(st.pref);
@@ -1141,6 +1231,7 @@ return view.extend({
 				E('h4', {}, _('Results')),
 				this.resultsBox
 			]),
+			tab('log', _('Modem log'), [ this.renderLog() ]),
 			tab('upgrade', _('Version'), [
 				E('p', {}, _('RF5G Toolbox is a set of tools for an OpenWrt router with an LTE/5G modem: a VPN for the whole LAN ' +
 					'through Happ subscriptions, including under mobile operator whitelists, and tools to find a cell where the connection works.')),

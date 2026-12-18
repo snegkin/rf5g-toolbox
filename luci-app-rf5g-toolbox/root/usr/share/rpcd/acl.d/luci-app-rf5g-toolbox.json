@@ -3,7 +3,7 @@
 		"description": "RF5G Toolbox: статус, модем, перебор сот",
 		"read": {
 			"ubus": {
-				"luci.rf5g": [ "status", "cell", "job_status", "scan_status", "results", "subs_list", "sub_get", "update_get", "net_info" ]
+				"luci.rf5g": [ "status", "cell", "job_status", "scan_status", "results", "subs_list", "sub_get", "update_get", "net_info", "modem_log" ]
 			}
 		},
 		"write": {
