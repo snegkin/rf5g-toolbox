@@ -15,10 +15,9 @@ fi
 if [ -f /etc/config/happvpn ]; then
 	mv /etc/config/happvpn /etc/config/rf5g
 fi
-if [ -d /usr/share/happ-vpn ]; then
-	[ -f /usr/share/happ-vpn/ui/index.html ] && [ ! -e /usr/share/rf5g/ui ] && mv /usr/share/happ-vpn/ui /usr/share/rf5g/ui
-	rm -rf /usr/share/happ-vpn
-fi
+rm -rf /usr/share/happ-vpn
+# панель zashboard (Clash API sing-box) с прежних установок — у xray её нет
+rm -rf /usr/share/rf5g/ui
 rm -f /etc/init.d/happ-vpn /usr/bin/happ-vpn-update /usr/share/rpcd/ucode/luci.happ-vpn \
 	/usr/share/rpcd/acl.d/luci-app-happ-vpn.json /usr/share/luci/menu.d/luci-app-happ-vpn.json
 rm -rf /www/luci-static/resources/view/happ-vpn /tmp/happ-vpn /tmp/happ-vpn-ui
