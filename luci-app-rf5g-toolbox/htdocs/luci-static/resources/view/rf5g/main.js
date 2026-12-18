@@ -81,6 +81,10 @@ const PAGE_CSS = `
 .rf5g-wide th, .rf5g-wide td { display: table-cell !important; }
 .rf5g-wide th, .rf5g-wide td { padding: .45em .6em; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(128,128,128,.2); }
 .rf5g-wide th { white-space: nowrap; font-weight: bold; }
+/* на десктопе тема делает кнопки ниже полей ввода (13px, отступ 6px против 14px и 10px) — выровнять */
+@media (min-width: 701px) {
+	.rf5g-page .cbi-button { font-size: 14px !important; padding: 10px 14px !important; line-height: normal !important; min-height: 39px; }
+}
 @media (max-width: 700px) {
 	.rf5g-kv { grid-template-columns: 1fr; gap: 0; }
 	.rf5g-kv > .k { font-size: 85%; margin-top: .7em; }
@@ -360,6 +364,20 @@ function parseLogLine(l) {
 }
 const LOG_KIND = { st: _('state'), usb: 'USB', boot: _('boot'), mode: _('mode') };
 
+// окно подтверждения в стиле LuCI (вместо confirm браузера): текст абзацами, «Отмена» и действие; → Promise<boolean>
+function ask(title, text, okLabel, okClass) {
+	return new Promise(res => {
+		const done = v => { ui.hideModal(); res(v); };
+		ui.showModal(title, [
+			...[].concat(text).map(t => E('p', {}, t)),
+			E('div', { 'class': 'right' }, [
+				E('button', { 'class': 'cbi-button', 'click': () => done(false) }, _('Cancel')), ' ',
+				E('button', { 'class': `cbi-button ${okClass || 'cbi-button-action'}`, 'click': () => done(true) }, okLabel || _('Continue'))
+			])
+		]);
+	});
+}
+
 function row(title, value) {
 	return [ E('div', { 'class': 'k' }, title), E('div', { 'class': 'v' }, value) ];
 }
@@ -443,9 +461,9 @@ return view.extend({
 		return callNetInfo().then(ni => this.drawNetInfo(ni || {}));
 	},
 
-	setUplink: function(sel, prev) {
+	setUplink: async function(sel, prev) {
 		const u = (this.ni.uplinks || []).find(x => x.iface == sel.value);
-		if (!u || !confirm(_('Make %s the default channel? The router itself and the VPN go out through it.').format(uplinkTitle(u)))) {
+		if (!u || !await ask(_('Default route'), _('Make %s the default channel? The router itself and the VPN go out through it.').format(uplinkTitle(u)))) {
 			sel.value = prev; return;
 		}
 		sel.disabled = true;
@@ -457,9 +475,9 @@ return view.extend({
 		});
 	},
 
-	setModem: function(sel, prev) {
+	setModem: async function(sel, prev) {
 		const x = (this.ni.modems || []).find(m => m.path == sel.value);
-		if (!x || !confirm(_('Make %s the active modem? luci-app-5gmodem switches to it; the connection may drop for a while.').format(x.product || x.path))) {
+		if (!x || !await ask(_('Modem'), _('Make %s the active modem? luci-app-5gmodem switches to it; the connection may drop for a while.').format(x.product || x.path))) {
 			sel.value = prev; return;
 		}
 		sel.disabled = true;
@@ -725,7 +743,7 @@ return view.extend({
 				'is switched off or reconfigured, there will be no connection. Pick a cell from the neighbours or enter it manually.')),
 			E('p', {}, [ _('Mode:'), ' ', this.prefMode ]),
 			E('div', {}, _('Cell:')),
-			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:flex-start' }, [ this.cellBox,
+			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:stretch' }, [ this.cellBox,
 				E('button', { 'class': 'cbi-button cbi-button-action', 'title': _('Refresh neighbours (polls the modem)'), 'style': 'flex:none',
 					'click': ui.createHandlerFn(this, 'loadCell') }, '↻') ]),
 			E('p', {}, [ _('Fall back after'), ' ', this.prefFail, ' ', _('min without connection, retry after'), ' ', this.prefRetry, ' ', _('min') ]),
@@ -777,15 +795,9 @@ return view.extend({
 		});
 	},
 
-	confirmUnlock: function() {
-		ui.showModal(JOBS.unlock, [
-			E('p', {}, JOB_HINT.unlock),
-			E('p', {}, _('The preferred cell (if on) locks the modem again within 2 minutes — switch it off first.')),
-			E('div', { 'class': 'right' }, [
-				E('button', { 'class': 'cbi-button', 'click': () => ui.hideModal() }, _('Cancel')), ' ',
-				E('button', { 'class': 'cbi-button cbi-button-action', 'click': () => { ui.hideModal(); this.runJob('unlock'); } }, _('Continue'))
-			])
-		]);
+	confirmUnlock: async function() {
+		if (await ask(JOBS.unlock, [ JOB_HINT.unlock, _('The preferred cell (if on) locks the modem again within 2 minutes — switch it off first.') ]))
+			return this.runJob('unlock');
 	},
 
 	drawCellPick: function() {
@@ -804,12 +816,12 @@ return view.extend({
 		return m ? `${m[1]}:${m[2]}` : '';
 	},
 
-	savePref: function() {
+	savePref: async function() {
 		const mode = this.prefMode.value;
 		const [ pci, earfcn ] = this.cellValue().split(':');
 		if (mode != 'off' && !earfcn)
 			return ui.addNotification(null, E('p', _('Pick a cell or enter it as PCI:EARFCN, for example 159:3400')), 'warning');
-		if (mode == 'hard' && !confirm(_('Hard lock: if this cell disappears, there will be no connection until the lock is removed here or with “Remove cell lock”. Continue?')))
+		if (mode == 'hard' && !await ask(_('Preferred cell'), _('Hard lock: if this cell disappears, there will be no connection until the lock is removed here or with “Remove cell lock”. Continue?')))
 			return;
 		return callPrefSet(mode, pci || '', earfcn || '', this.prefFail.value, this.prefRetry.value).then(r => {
 			ui.addNotification(null, E('p', r.ok ? (mode == 'off' ? _('Preferred cell is off') :
@@ -910,8 +922,8 @@ return view.extend({
 		return callSubEnable(name, en).then(() => this.reloadSubs());
 	},
 
-	deleteSub: function(name) {
-		if (!confirm(_('Delete subscription %s? Its servers leave the config after the next update.').format(name))) return;
+	deleteSub: async function(name) {
+		if (!await ask(_('Delete'), _('Delete subscription %s? Its servers leave the config after the next update.').format(name), _('Delete'), 'cbi-button-remove')) return;
 		return callSubDelete(name).then(r => {
 			if (r.error) ui.addNotification(null, E('p', errText(r)), 'warning');
 			return this.reloadSubs();
@@ -974,8 +986,8 @@ return view.extend({
 		});
 	},
 
-	runUpgrade: function() {
-		if (!confirm(_('Install RF5G Toolbox %s? xray restarts (a few seconds without the tunnel), reload the page afterwards.').format(this.upgLatest)))
+	runUpgrade: async function() {
+		if (!await ask(_('Install update'), _('Install RF5G Toolbox %s? xray restarts (a few seconds without the tunnel), reload the page afterwards.').format(this.upgLatest), _('Install update'), 'cbi-button-positive'))
 			return;
 		return callJobStart('upgrade').then(r => {
 			if (r.error) return ui.addNotification(null, E('p', errText(r)), 'warning');
@@ -985,8 +997,8 @@ return view.extend({
 	},
 
 	// ---- фоновые задания ----
-	runJob: function(name) {
-		if (name == 'modem_reset' && !confirm(_('Restart the modem by cutting USB power? The connection drops for 1–3 minutes.')))
+	runJob: async function(name) {
+		if (name == 'modem_reset' && !await ask(JOBS.modem_reset, _('Restart the modem by cutting USB power? The connection drops for 1–3 minutes.')))
 			return;
 		return callJobStart(name).then(r => {
 			if (r.error) return ui.addNotification(null, E('p', errText(r)), 'warning');
@@ -1025,9 +1037,12 @@ return view.extend({
 		});
 	},
 
-	stopScan: function() {
-		if (!confirm(_('Stop the search? The cell lock is removed and the modem restarts.'))) return;
-		return callScanStop().then(() => this.refresh());
+	stopScan: async function() {
+		// окно подтверждения заменяет окно хода поиска — после ответа оно открывается снова
+		const ok = await ask(_('Stop search'), _('Stop the search? The cell lock is removed and the modem restarts.'), _('Stop search'), 'cbi-button-reset');
+		if (ok) await callScanStop();
+		this.showScan();
+		return this.refresh();
 	},
 
 	resultRow: function(r) {
