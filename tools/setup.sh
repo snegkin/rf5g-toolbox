@@ -139,7 +139,7 @@ new_conf() {
 	ver=$(wt --inputbox "X-Ver-OS (версия ОС):" 9 60) || return
 	model=$(wt --inputbox "X-Device-model:" 9 60) || return
 	loc=$(wt --inputbox "X-Device-Locale:" 9 60 ru) || return
-	pfx=$(wt --inputbox "Префикс серверов в панели — название подписки (у других: $(for c in private/*.conf; do conf_get "$c" PREFIX; done | tr '\n' ' ')):" 9 76 "${name^}") || return
+	pfx=$(wt --inputbox "Префикс серверов в списке LuCI — название подписки (у других: $(for c in private/*.conf; do conf_get "$c" PREFIX; done | tr '\n' ' ')):" 9 76 "${name^}") || return
 	umask 077
 	cat > "$f" <<EOF
 SUB_URL='$url'

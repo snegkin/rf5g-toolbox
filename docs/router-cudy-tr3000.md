@@ -14,7 +14,9 @@
   overlay 178 МБ, sing-box из репозитория — **1.13.21**: конвертер и `sing-box check` без правок,
   туннель и tproxy LAN работают. В сборке пакеты `5gmodem-*` (свой набор для модемов),
   ModemManager установлен, но не в автозапуске; интерфейса `lte` нет — сторож LTE в cron не добавлен.
-
+- 18.12.2026: TR3000 128 МБ (после сброса — OpenWrt 25.12.6, 5gmodem 4.2.13) переведён на RF5G Toolbox 1.1.0
+  с **xray** вместо sing-box (пакет sing-box удалён, overlay занят 16,7 МБ, свободно 34 МБ). Причина —
+  в docs/findings.md, «Переход на xray».
 ## Модем
 
 - Dell DW5930e = Foxconn T99W175, Snapdragon X55 (5G NR / LTE), в USB-переходнике, режим **MBIM**
@@ -72,7 +74,8 @@ Dell DW5829e (Snapdragon X20, только LTE) — в тот же порт ра
 - `/etc/sysupgrade.conf`: /etc/rf5g/, /usr/share/rf5g/, /usr/bin/rf5g-update, /usr/bin/lte-watchdog,
   /etc/init.d/rf5g — сохраняются при обновлении прошивки и попадают в `sysupgrade -b`.
   Копия настроек от 15.12.2026 — `private/router-backup/` (с паролями Wi-Fi и подписками, вне git).
-  sing-box после перепрошивки ставить заново (`tools/install.sh`), пакеты — через туннель, если LTE с БС.
+  RF5G Toolbox (с ним xray-core) после перепрошивки ставить заново (`tools/install.sh`), пакеты — через
+  туннель или Wi-Fi, если LTE с белыми списками.
 
 - NTP: `ntp1.vniiftri.ru ntp2.vniiftri.ru ntp.msk-ix.ru 0.ru.pool.ntp.org 0.openwrt.pool.ntp.org`.
 - cron: `41 */6 * * * /usr/bin/rf5g-update`, `*/2 * * * * /usr/bin/lte-watchdog` (сброс зависшего модема).

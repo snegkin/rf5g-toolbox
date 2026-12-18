@@ -86,7 +86,7 @@ let balancers = [], groups = [];
 function balancer(tag, prefix, members) {
 	if (!length(members))
 		return;
-	// никто не ответил на проверку — первый сервер группы (как urltest sing-box), а не direct
+	// никто не ответил на проверку — первый сервер группы, а не direct
 	push(balancers, { tag: tag, selector: prefix, strategy: { type: 'leastPing' }, fallbackTag: members[0] });
 	push(groups, tag);
 }

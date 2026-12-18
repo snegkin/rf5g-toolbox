@@ -4,7 +4,7 @@
 #   tools/wifi-join.sh root@192.168.10.1 -l              — сети вокруг роутера
 #   tools/wifi-join.sh root@192.168.10.1 -d              — выключить клиента, wwan и правило доступа (настройки остаются)
 #   tools/wifi-join.sh root@192.168.10.1 -r              — удалить клиента (с ключом сети), wwan и правило доступа
-#   tools/wifi-join.sh root@192.168.10.1 -a              — открыть SSH/LuCI/панель из текущей сети Wi-Fi
+#   tools/wifi-join.sh root@192.168.10.1 -a              — открыть SSH и LuCI из текущей сети Wi-Fi
 # Каждый раз кладёт на роутер свежий wifi-join из репозитория.
 set -e
 [ -n "$1" ] && [ -n "$2" ] || { sed -n '2,8p' "$0" | cut -c3-; exit 1; }

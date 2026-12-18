@@ -3,7 +3,8 @@
 # рабочий сервер обхода по отдельности (честное сравнение модемов на одном месте).
 #   tools/bench.sh root@192.168.1.216 [серверы через запятую (часть адреса) | all — по умолчанию все]
 #   all — скорость каждого сервера, ответившего на generate_204 (по одному разу).
-# Поднимает временный sing-box с socks-портом на каждый сервер группы whitelist; служба rf5g не трогается.
+# Поднимает временный xray с socks-портом на каждый сервер обхода (wl/…); служба rf5g не трогается.
+# Серверы проверяются по очереди: всплеск параллельных соединений роняет прошивку X20 (DW5829e).
 # --signal-setup НЕ вызывать: вешает DW5821e (docs/findings.md).
 set -e
 [ -n "$1" ] || { echo "usage: $0 root@router [server1,server2]" >&2; exit 1; }
@@ -18,21 +19,26 @@ for i in 1 2 3 4 5; do curl -s -m10 -o /dev/null -w "%{time_total}s " --interfac
 
 ucode -l fs -e '
 let c = json(fs.readfile("/etc/rf5g/config.json"));
-let wl = filter(c.outbounds, o => o.tag == "whitelist")[0].outbounds;
-let obs = filter(c.outbounds, o => o.type == "vless" && index(wl, o.tag) >= 0);
+let obs = filter(c.outbounds, o => index(o.tag, "wl/") == 0);
+function addr(o) {
+	let s = o.settings ?? {};
+	return (s.vnext ? s.vnext[0].address : s.servers ? s.servers[0].address : s.address) ?? "?";
+}
+function tr(o) {
+	let ss = o.streamSettings ?? {};
+	return (ss.network ?? "tcp") + (ss.security && ss.security != "none" ? "+" + ss.security : "");
+}
 let ins = [], rules = [];
 for (let i, o in obs) {
-	push(ins, { type: "socks", tag: "i" + i, listen: "127.0.0.1", listen_port: 16000 + i });
-	push(rules, { inbound: [ "i" + i ], outbound: o.tag });
+	push(ins, { tag: "i" + i, protocol: "socks", listen: "127.0.0.1", port: 16000 + i, settings: { udp: false } });
+	push(rules, { type: "field", inboundTag: [ "i" + i ], outboundTag: o.tag });
 }
-fs.writefile("/tmp/bench.json", sprintf("%J", { log: { level: "error" }, dns: c.dns, inbounds: ins,
-	outbounds: [ ...obs, { type: "direct", tag: "direct" } ],
-	route: { rules: rules, final: "direct", default_domain_resolver: "sys" } }));
-fs.writefile("/tmp/bench.list", join("\n", map(obs, (o, i) => sprintf("%d|%s|%s|%s", 16000 + i,
-	o.transport?.type ?? (o.tls?.reality ? "reality" : "tcp"), o.server, o.tag))) + "\n");
+fs.writefile("/tmp/bench.json", sprintf("%J", { log: { loglevel: "error" }, inbounds: ins,
+	outbounds: [ ...obs, { tag: "direct", protocol: "freedom" } ], routing: { rules: rules } }));
+fs.writefile("/tmp/bench.list", join("\n", map(obs, (o, i) => sprintf("%d|%s|%s|%s", 16000 + i, tr(o), addr(o), o.tag))) + "\n");
 '
 rm -f /tmp/bench.ok
-sing-box run -c /tmp/bench.json >/dev/null 2>&1 & P=$!
+xray run -c /tmp/bench.json >/dev/null 2>&1 & P=$!
 sleep 2
 
 echo "== серверы обхода (generate_204)"

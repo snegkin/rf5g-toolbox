@@ -18,7 +18,8 @@ mobile internet is the only option, and the operator keeps switching whitelists 
   they are and everything that works in Happ works here (current Reality, `finalmask` fragmentation); a ucode
   script adds tproxy, server checks and groups around them. Groups: `auto` (the fastest of the servers that
   answer — under whitelists it switches to bypass servers by itself), `whitelist`, `regular`, `direct`; any
-  server can be picked by hand, even one that fails the check — on the page or with `rf5g-select`.
+  server can be picked by hand, even one that fails the check — on the page (groups as buttons, servers in the
+  “VPN servers” table with latency) or with `rf5g-select`.
 - **Subscriptions from the page**: add, edit (link, device headers), check, disable, delete; update
   schedule; under whitelists a subscription is downloaded through the already working tunnel. If it fails,
   the servers from the previous copy stay.
@@ -106,7 +107,8 @@ ssh root@<router> 'apk add --allow-untrusted /tmp/*rf5g*.apk'     # 24.10: opkg 
 
 Subscriptions are files `/etc/rf5g/subs.d/<name>.conf` following `/usr/share/rf5g/sub.conf.example`, or
 added from the LuCI page. When installed over the previous version (`happ-vpn`), the `uci-defaults` script
-moves subscriptions, cache, settings and cron jobs to the new paths and removes the old files.
+moves subscriptions, cache, settings and cron jobs to the new paths and removes the old files. The zashboard panel
+(sing-box Clash API) is gone: an update from 1.0.x removes it, the server is picked on the LuCI page.
 
 ## Installing without building, modem setup
 
