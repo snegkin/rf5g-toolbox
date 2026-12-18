@@ -1695,3 +1695,6 @@ msgstr "Выберите соту или введите её как PCI:EARFCN, 
 
 msgid "Continue"
 msgstr "Продолжить"
+
+msgid "Remove lock"
+msgstr "Снять фиксацию"

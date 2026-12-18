@@ -81,9 +81,11 @@ const PAGE_CSS = `
 .rf5g-wide th, .rf5g-wide td { display: table-cell !important; }
 .rf5g-wide th, .rf5g-wide td { padding: .45em .6em; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(128,128,128,.2); }
 .rf5g-wide th { white-space: nowrap; font-weight: bold; }
-/* на десктопе тема делает кнопки ниже полей ввода (13px, отступ 6px против 14px и 10px) — выровнять */
+/* кнопки — высотой с поля ввода: тема делает их ниже на десктопе (13px, отступ 6px) и выше на телефоне (отступ 12px),
+   у полей отступ 10px; шрифт — как у полей (14px на десктопе, 16px на телефоне) */
+.rf5g-page .cbi-button { padding: 10px 14px !important; line-height: normal !important; }
 @media (min-width: 701px) {
-	.rf5g-page .cbi-button { font-size: 14px !important; padding: 10px 14px !important; line-height: normal !important; min-height: 39px; }
+	.rf5g-page .cbi-button { font-size: 14px !important; }
 }
 @media (max-width: 700px) {
 	.rf5g-kv { grid-template-columns: 1fr; gap: 0; }
@@ -750,10 +752,10 @@ return view.extend({
 			E('p', {}, [ E('b', {}, _('State:')), ' ', this.prefState ]),
 			// «Сохранить» и «Снять фиксацию» в одной строке; что делает снятие — в окне подтверждения
 			E('div', { 'class': 'rf5g-row', 'style': 'flex-wrap:nowrap;align-items:stretch;margin-top:.8em' }, [
-				E('button', { 'class': 'cbi-button cbi-button-apply', 'style': 'flex:1 1 0;max-width:16em;min-width:0;white-space:normal',
+				E('button', { 'class': 'cbi-button cbi-button-apply', 'style': 'flex:1 1 0;max-width:16em;min-width:0;white-space:nowrap',
 					'click': ui.createHandlerFn(this, 'savePref') }, _('Save')),
-				E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'flex:1 1 0;max-width:16em;min-width:0;white-space:normal',
-					'click': () => this.confirmUnlock() }, JOBS.unlock) ])
+				E('button', { 'class': 'cbi-button cbi-button-action', 'style': 'flex:1 1 0;max-width:16em;min-width:0;white-space:nowrap',
+					'click': () => this.confirmUnlock() }, _('Remove lock')) ])
 		]);
 	},
 
