@@ -18,7 +18,8 @@ mobile internet is the only option, and the operator keeps switching whitelists 
   they are and everything that works in Happ works here (current Reality, `finalmask` fragmentation); a ucode
   script adds tproxy, server checks (at start, then every 15 min; the interval is set on the page) and
   groups around them. Groups: `auto` (the fastest of the servers that
-  answer — under whitelists it switches to bypass servers by itself), `whitelist`, `regular`, `direct`; any
+  answer — under whitelists it switches to bypass servers by itself), `whitelist`, `regular`, `direct-wl` (direct
+  while the direct path works, through bypass servers under whitelists; checked every minute), `direct`; any
   server can be picked by hand, even one that fails the check — on the page (groups as buttons, servers in the
   “VPN servers” table with latency) or with `rf5g-select`.
 - **Subscriptions from the page**: add, edit (link, device headers), check, disable, delete; update
@@ -71,8 +72,9 @@ Packages (the repository directory is an OpenWrt feed):
 | Command | What it does |
 |---|---|
 | `rf5g-update [--test NAME] [--offline]` | cron: download subscriptions (directly, otherwise via the own tunnel) → cache → config → `xray -test` → restart if the config changed |
-| `rf5g-select [list \| TARGET]` | where the LAN traffic goes: `auto`, `whitelist`, `regular`, `direct` or a server tag (`wl/…`, `rg/…`) — on the fly through the xray API, the choice is kept in `/etc/config/rf5g`; without an argument — what is selected, `list` — servers and latency |
+| `rf5g-select [list \| TARGET]` | where the LAN traffic goes: `auto`, `whitelist`, `regular`, `direct-wl`, `direct` or a server tag (`wl/…`, `rg/…`) — on the fly through the xray API, the choice is kept in `/etc/config/rf5g`; without an argument — what is selected, `list` — servers and latency |
 | `cell-scan` | neighbour cells; `test [--speed]` — check the current cell; `scan [--speed] [N] [PCI:EARFCN…]`, `scan-freq` — search; `lock`/`lock-freq`/`unlock`; `pref` — preferred cell (cron). On each cell it waits up to 90 s for the tunnel and checks the router’s WireGuard (if any) through the modem. Data — `/root/cell-scan.tsv`, log — `/root/cell-scan.log` |
+| `rf5g-direct-check` | cron every minute, only when `direct-wl` is selected: the router itself requests addresses outside whitelists (gstatic, Cloudflare); two failures in a row — LAN traffic through `whitelist`, the first success — direct again. The path is in `/tmp/rf5g/route` |
 | `sim-guard` | cron every 2 min: modem hung for 3 min → restart (USB power and `AT+CFUN=1,1` alternately, at most once per 10 min and 5 times per boot); empty eSIM → back to the physical SIM. `reset`, `status` |
 | `lte-watchdog` | only without luci-app-5gmodem: no connection or speed < 50 KB/s → modem reset; tunnel down → restart rf5g; no help → reboot (at most once an hour) |
 | `modem-log` | modem log: in memory `/var/log/modem.log` or on flash `/etc/rf5g/log/modem.log` (`rf5g.log.storage`), rotated by size; `stats`, `show`, `add`, `path` |

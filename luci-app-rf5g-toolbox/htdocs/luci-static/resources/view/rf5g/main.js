@@ -103,9 +103,11 @@ const GROUP_TITLE = {
 	auto: _('auto — lowest latency'),
 	whitelist: _('whitelist — whitelist bypass servers'),
 	regular: _('regular — ordinary servers'),
+	'direct-wl': _('direct-wl — without VPN while the direct path works, under whitelists — bypass servers'),
 	direct: _('direct — without VPN')
 };
-const GROUP_SHORT = { auto: _('Auto'), whitelist: _('Whitelist bypass'), regular: _('Ordinary'), direct: _('Without VPN') };
+const GROUP_SHORT = { auto: _('Auto'), whitelist: _('Whitelist bypass'), regular: _('Ordinary'),
+	'direct-wl': _('Direct, bypass under whitelists'), direct: _('Without VPN') };
 // цвет задержки: быстро / терпимо / медленно
 function delayColor(x) { return !x.alive ? '#9e9e9e' : x.delay < 300 ? '#2e7d32' : x.delay < 800 ? '#ef6c00' : '#c62828'; }
 const JOBS = {
@@ -695,7 +697,7 @@ return view.extend({
 	},
 
 	groupPicker: function(v) {
-		const short = t => t ? t.replace(/^(wl|rg)\//, '') : '';
+		const short = t => t == 'direct' ? _('directly') : t ? t.replace(/^(wl|rg)\//, '') : '';
 		const manual = !(v.groups || []).includes(v.select) && v.select != 'direct' ? v.select : null;
 		const opt = (sel, title, sub, click, tip) => E('div', { 'class': 'rf5g-srv' + (sel ? ' sel act' : ''), 'title': tip || '',
 			'click': click }, [ E('span', { 'class': 'm' }), E('span', { 'class': 'n' }, [ E('b', {}, title),

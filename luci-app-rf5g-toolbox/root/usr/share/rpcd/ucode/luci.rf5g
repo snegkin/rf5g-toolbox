@@ -266,8 +266,9 @@ const methods = {
 					api: x.api,
 					select: (() => { let c = cursor(); c.load('rf5g'); return c.get('rf5g', 'vpn', 'select') ?? 'auto'; })(),
 					probe: (() => { let c = cursor(); c.load('rf5g'); return +(c.get('rf5g', 'vpn', 'probe') ?? 15); })(),
-					picks: x.picks,
-					groups: [ ...x.groups, 'direct' ],
+					// direct-wl — напрямую, при белых списках группа whitelist (rf5g-direct-check); без серверов обхода её нет
+					picks: { ...x.picks, 'direct-wl': trim(readfile('/tmp/rf5g/route') ?? '') == 'whitelist' && x.picks.whitelist || 'direct' },
+					groups: [ ...x.groups, ...('whitelist' in x.groups ? [ 'direct-wl' ] : []), 'direct' ],
 					servers: x.servers,
 					config_mtime: conf ? conf.mtime : null,
 					subs
@@ -326,13 +327,13 @@ const methods = {
 		}
 	},
 
-	// группа (auto, whitelist, regular), direct или тег сервера — через rf5g-select (на лету и в конфиг)
+	// группа (auto, whitelist, regular, direct-wl), direct или тег сервера — через rf5g-select (на лету и в конфиг)
 	select: {
 		args: { group: 'auto' },
 		call: function(req) {
 			let g = req.args?.group;
 			let x = vpn_state();
-			if (type(g) != 'string' || !(g == 'direct' || g in x.groups || length(filter(x.servers, s => s.tag == g))))
+			if (type(g) != 'string' || !(g == 'direct' || (g == 'direct-wl' && 'whitelist' in x.groups) || g in x.groups || length(filter(x.servers, s => s.tag == g))))
 				return err('Bad group');
 			if (match(g, /['\\\n]/)) return err('Bad group');
 			let out = trim(sh(`/usr/bin/rf5g-select '${g}' 2>&1; echo "rc=$?"`));

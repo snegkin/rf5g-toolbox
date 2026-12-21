@@ -123,7 +123,7 @@ done
 [ -n "$ARGS" ] || { log "no subscriptions available"; prog fail c.build "Build" "no subscriptions"; prog done fail "No subscriptions"; exit 1; }
 
 prog run c.build "Build" "building…"
-if ! RF5G_SELECT=$(uci -q get rf5g.vpn.select) RF5G_PROBE=$(uci -q get rf5g.vpn.probe) ucode /usr/share/rf5g/convert.uc $ARGS > "$T/config.new.json" 2> "$T/convert.log"; then
+if ! RF5G_SELECT=$(uci -q get rf5g.vpn.select) RF5G_ROUTE=$(cat "$T/route" 2>/dev/null) RF5G_PROBE=$(uci -q get rf5g.vpn.probe) ucode /usr/share/rf5g/convert.uc $ARGS > "$T/config.new.json" 2> "$T/convert.log"; then
 	log "convert failed: $(cat "$T/convert.log")"
 	prog fail c.build "Build" "error: %s" "$(tail -1 "$T/convert.log")"; prog done fail "The config was not built, the previous one is in use"
 	exit 1

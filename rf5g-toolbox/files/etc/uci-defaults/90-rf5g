@@ -32,6 +32,8 @@ C=/etc/crontabs/root
 touch $C
 sed -i 's#/usr/bin/happ-vpn-update#/usr/bin/rf5g-update#' $C
 grep -q rf5g-update $C || echo "41 */6 * * * /usr/bin/rf5g-update" >> $C
+# выбор direct-wl: проверка прямого пути (при другом выборе сразу выходит)
+grep -q rf5g-direct-check $C || echo "* * * * * /usr/bin/rf5g-direct-check" >> $C
 # предпочтительная сота (пока на странице не задана — ничего не делает)
 grep -q "cell-scan pref" $C || echo "*/2 * * * * /usr/bin/cell-scan pref" >> $C
 # страж модема и журнал модема — только если есть интерфейс модема (proto modemmanager): без модема

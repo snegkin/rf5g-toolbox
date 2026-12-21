@@ -9,6 +9,8 @@
 // проверки разнесены по интервалу случайно — без всплеска соединений через модем.
 // Куда идёт трафик LAN — правило main: группа, direct или один сервер; выбор — RF5G_SELECT
 // (из /etc/config/rf5g, vpn.select), на лету его меняет rf5g-select через API xray.
+// direct-wl — напрямую, а при белых списках группа whitelist; что сейчас — решает rf5g-direct-check
+// (RF5G_ROUTE: direct | whitelist).
 import { readfile } from 'fs';
 
 const TEST_URL = 'https://www.gstatic.com/generate_204';
@@ -102,6 +104,8 @@ if (!(probe in [ 1, 5, 15, 30, 60 ]))
 	probe = 15;
 
 let sel = getenv('RF5G_SELECT') ?? 'auto';
+if (sel == 'direct-wl')
+	sel = getenv('RF5G_ROUTE') == 'whitelist' && ('whitelist' in groups) ? 'whitelist' : 'direct';
 if (!(sel in groups) && sel != 'direct' && !tags[sel])
 	sel = 'auto';
 let main = { ruleTag: 'main', inboundTag: [ 'tproxy-in', 'socks-in' ] };

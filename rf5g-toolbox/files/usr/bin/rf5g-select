@@ -2,7 +2,9 @@
 # Куда идёт трафик LAN: группа серверов, direct или один сервер (xray, без перезапуска).
 #   rf5g-select                — что выбрано и какой сервер сейчас у каждой группы
 #   rf5g-select list           — серверы: тег<TAB>жив (1/0)<TAB>задержка, мс (проверка xray раз в vpn.probe мин, по умолчанию 15)
-#   rf5g-select <цель>         — auto | whitelist | regular | direct | тег сервера («wl/…», «rg/…»)
+#   rf5g-select <цель>         — auto | whitelist | regular | direct-wl | direct | тег сервера («wl/…», «rg/…»)
+#   rf5g-select --route <путь> — для direct-wl: direct | whitelist (вызывает rf5g-direct-check; при другом
+#                                выборе ничего не делает). Путь хранится в /tmp/rf5g/route до перезагрузки.
 # Выбор хранится в /etc/config/rf5g (vpn.select): его берёт сборка конфига (rf5g-update), и он же
 # правится в готовом /etc/rf5g/config.json — переживает перезапуск. В работающем xray правило main
 # меняется через API: новое добавляется, затем старое удаляется (трафик не уходит мимо).
@@ -11,6 +13,7 @@ CONF=/etc/rf5g/config.json
 API=127.0.0.1:10085
 METRICS=http://127.0.0.1:11111/debug/vars
 T=/tmp/rf5g
+ROUTE=$T/route
 mkdir -p "$T"
 
 die() { echo "rf5g-select: $*" >&2; exit 1; }
@@ -36,10 +39,36 @@ rule() {
 	' -- "$1" "$2" "$(targets | sed -n 's/^group\t//p' | tr '\n' ' ')"
 }
 
+# куда на деле ведёт выбор $1: direct-wl — direct или whitelist (по $ROUTE; группы whitelist нет — direct)
+effective() {
+	[ "$1" = direct-wl ] || { echo "$1"; return; }
+	[ "$(cat "$ROUTE" 2>/dev/null)" = whitelist ] && targets | grep -Fxq "group	whitelist" && echo whitelist || echo direct
+}
+
+# правило main → цель $1: в готовый конфиг (для перезапуска без пересборки) и в работающий xray
+apply() {
+	ucode -e '
+		import { readfile, writefile, rename } from "fs";
+		let c = json(readfile(ARGV[0]));
+		let r = json(ARGV[1]); r.ruleTag = "main";
+		c.routing.rules = map(c.routing.rules, x => match(x.ruleTag ?? "", /^main/) ? r : x);
+		writefile(ARGV[0] + ".tmp", sprintf("%.J\n", c)) && rename(ARGV[0] + ".tmp", ARGV[0]);
+	' -- "$CONF" "$(rule "$1" main)" || die "не смог записать $CONF"
+	if running; then
+		old=$(xray api lsrules --server=$API 2>/dev/null | jsonfilter -e '@.rules[*].ruleTag' | grep '^main')
+		new=main-$(date +%s)
+		echo "{\"routing\":{\"rules\":[$(rule "$1" "$new")]}}" > "$T/select.json"
+		xray api adrules --server=$API -append "$T/select.json" >/dev/null || die "xray не принял правило"
+		[ -z "$old" ] || xray api rmrules --server=$API $old >/dev/null
+		rm -f "$T/select.json"
+	fi
+}
+
 case "$1" in
 "")
 	echo "выбрано: $(uci -q get rf5g.vpn.select || echo auto)"
 	running || { echo "xray не отвечает"; exit 1; }
+	[ "$(uci -q get rf5g.vpn.select)" = direct-wl ] && echo "direct-wl → $(effective direct-wl)"
 	for g in $(targets | sed -n 's/^group\t//p'); do
 		echo "$g → $(xray api bi --server=$API "$g" 2>/dev/null | sed -n '/Selects:/{n;s/^ *[0-9]* *//p;q}')"
 	done
@@ -50,28 +79,21 @@ list)
 		for (let t, s in v) print(t, "\t", s.alive ? 1 : 0, "\t", s.alive ? s.delay : "", "\n");
 	' -l fs
 	;;
+--route)
+	case "$2" in direct|whitelist) ;; *) die "путь: direct или whitelist" ;; esac
+	[ "$(uci -q get rf5g.vpn.select)" = direct-wl ] || exit 0
+	[ -s "$CONF" ] || die "нет конфига $CONF"
+	echo "$2" > "$ROUTE"
+	apply "$(effective direct-wl)"
+	logger -t rf5g "direct-wl: $(effective direct-wl)"
+	;;
 *)
 	t=$1
 	[ -s "$CONF" ] || die "нет конфига $CONF"
-	[ "$t" = direct ] || targets | cut -f2- | grep -Fxq -- "$t" || die "нет такой группы или сервера: $t"
+	case "$t" in direct|direct-wl) ;; *) targets | cut -f2- | grep -Fxq -- "$t" || die "нет такой группы или сервера: $t" ;; esac
 	uci -q get rf5g.vpn >/dev/null || uci set rf5g.vpn=vpn
 	uci set rf5g.vpn.select="$t" && uci commit rf5g
-	# готовый конфиг — тот же выбор (для перезапуска без пересборки)
-	ucode -e '
-		import { readfile, writefile, rename } from "fs";
-		let c = json(readfile(ARGV[0]));
-		let r = json(ARGV[1]); r.ruleTag = "main";
-		c.routing.rules = map(c.routing.rules, x => match(x.ruleTag ?? "", /^main/) ? r : x);
-		writefile(ARGV[0] + ".tmp", sprintf("%.J\n", c)) && rename(ARGV[0] + ".tmp", ARGV[0]);
-	' -- "$CONF" "$(rule "$t" main)" || die "не смог записать $CONF"
-	if running; then
-		old=$(xray api lsrules --server=$API 2>/dev/null | jsonfilter -e '@.rules[*].ruleTag' | grep '^main')
-		new=main-$(date +%s)
-		echo "{\"routing\":{\"rules\":[$(rule "$t" "$new")]}}" > "$T/select.json"
-		xray api adrules --server=$API -append "$T/select.json" >/dev/null || die "xray не принял правило"
-		[ -z "$old" ] || xray api rmrules --server=$API $old >/dev/null
-		rm -f "$T/select.json"
-	fi
+	apply "$(effective "$t")"
 	logger -t rf5g "select: $t"
 	echo "выбрано: $t"
 	;;

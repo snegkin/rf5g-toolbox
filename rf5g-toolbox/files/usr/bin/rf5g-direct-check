@@ -1,0 +1,40 @@
+#!/bin/sh
+# Выбор direct-wl (rf5g-select direct-wl): трафик LAN идёт напрямую, пока прямой путь работает, а при белых
+# списках — через группу whitelist (серверы обхода). Запускается cron раз в минуту; при другом выборе сразу выходит.
+# Проверка — запрос самого роутера (его трафик идёт мимо xray, то есть напрямую) к адресам, которых нет
+# в белых списках: ответил хоть один — путь работает. Два провала подряд — на обход, первый успех — обратно.
+# Текущий путь — /tmp/rf5g/route (direct | whitelist), провалы подряд — /tmp/rf5g/route.fail.
+
+[ "$(uci -q get rf5g.vpn.select)" = direct-wl ] || exit 0
+
+T=/tmp/rf5g
+URLS="https://www.gstatic.com/generate_204 https://cp.cloudflare.com/generate_204"
+FAILS=2
+mkdir -p "$T"
+
+# запрос не дольше 10 с: GNU wget (wget-ssl) по умолчанию повторяет 20 раз, а при белых списках соединение
+# висит — без предела задания cron копились бы; timeout в busybox OpenWrt нет
+fetch() {
+	wget -q -T 8 -O /dev/null "$1" 2>/dev/null &
+	local p=$!
+	( sleep 10; kill $p 2>/dev/null ) &
+	local k=$!
+	wait $p; local r=$?
+	kill $k 2>/dev/null
+	return $r
+}
+
+ok=0
+for u in $URLS; do
+	fetch "$u" && { ok=1; break; }
+done
+
+cur=$(cat "$T/route" 2>/dev/null); cur=${cur:-direct}
+if [ $ok = 1 ]; then
+	rm -f "$T/route.fail"
+	[ "$cur" = direct ] || rf5g-select --route direct
+else
+	n=$(( $(cat "$T/route.fail" 2>/dev/null || echo 0) + 1 ))
+	echo $n > "$T/route.fail"
+	[ "$cur" = whitelist ] || [ $n -lt $FAILS ] || rf5g-select --route whitelist
+fi

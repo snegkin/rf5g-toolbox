@@ -1815,3 +1815,9 @@ msgstr "не проверялся: идёт не через модем"
 
 msgid "WireGuard"
 msgstr "WireGuard"
+
+msgid "direct-wl — without VPN while the direct path works, under whitelists — bypass servers"
+msgstr "direct-wl — без VPN, пока прямой путь работает, а при белых списках — через серверы обхода"
+
+msgid "Direct, bypass under whitelists"
+msgstr "Напрямую, при белых списках — обход"
