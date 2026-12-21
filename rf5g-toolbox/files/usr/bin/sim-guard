@@ -135,14 +135,28 @@ mm_on_at() {
 	[ "$(basename "$(readlink /sys/class/usbmisc/$W/device/driver)")" = cdc_mbim ] || return 1
 	mmcli -m "$M" -K 2>/dev/null | grep -q '^modem\.generic\.primary-port *: *tty'
 }
+# логический интерфейс текущего модема — как iface() в cell-scan: 1) активный у 5gmodem; 2) по IMEI,
+# кроме отложенных (modem_swapped) и выключенных; 3) по IMEI; 4) первый включённый. 21.12.2026: после
+# замены модема 5gmodem завёл modem2 и оставил старый modem на тот же порт — брать первый по списку
+# нельзя, иначе поднимается интерфейс прежнего модема.
+pick_iface() {
+	local l i a imei
+	l=$(uci show network | sed -n "s/^network\.\([^.]*\)\.proto='modemmanager'$/\1/p")
+	a=$(uci -q get 5gmodem.@5gmodem[0].network)
+	[ -n "$a" ] && [ "$(uci -q get network.$a.proto)" = modemmanager ] && [ "$(uci -q get network.$a.disabled)" != 1 ] && { echo "$a"; return; }
+	imei=$(mmcli -m any -K 2>/dev/null | sed -n 's/^modem.generic.equipment-identifier *: *//p')
+	for i in $l; do [ -n "$imei" ] && [ "$(uci -q get network.$i.modem_imei)" = "$imei" ] &&
+		[ "$(uci -q get network.$i.modem_swapped)" != 1 ] && [ "$(uci -q get network.$i.disabled)" != 1 ] && { echo "$i"; return; }; done
+	for i in $l; do [ -n "$imei" ] && [ "$(uci -q get network.$i.modem_imei)" = "$imei" ] && { echo "$i"; return; }; done
+	for i in $l; do [ "$(uci -q get network.$i.disabled)" != 1 ] && { echo "$i"; return; }; done
+}
 mm_restart() {
 	log "ModemManager собрал модем без MBIM (по AT, PPP) — перезапускаю ModemManager"
 	date +%s > $S/mmfix
 	# после перезапуска ModemManager netifd интерфейс сам не поднимал (21.12.2026) — поднять, если он не
 	# был выключен руками (ifdown снимает autostart)
 	local i t=0
-	i=$(uci -q get 5gmodem.@5gmodem[0].network)
-	[ -n "$i" ] || i=$(uci show network | sed -n "s/^network\.\([^.]*\)\.proto='modemmanager'$/\1/p" | head -1)
+	i=$(pick_iface)
 	[ -n "$i" ] && [ "$(ifstatus $i 2>/dev/null | jsonfilter -e @.autostart)" = true ] || i=
 	mm_stop; sleep 2; mm_start
 	[ -n "$i" ] || return 0
