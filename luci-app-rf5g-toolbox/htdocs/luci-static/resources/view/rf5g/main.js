@@ -122,8 +122,8 @@ const RELEASES = 'https://github.com/snegkin/rf5g-toolbox/releases';
 const JOB_BUTTONS = [ 'test', 'test_speed', 'subs_update', 'modem_reset' ];   // «Снять фиксацию» — в блоке «Сота»
 const JOB_HINT = {
 	test: _('Directly through the modem, bypassing the tunnel: the whitelist (ya.ru, gosuslugi.ru, vk.com) and outside it ' +
-		'(google.com, 1.1.1.1, github.com), then the tunnel via the bypass server. About a minute.'),
-	test_speed: _('Same as “Check sites” plus a 15 s speed test: download and upload, directly and through the tunnel. 1.5–2 minutes.'),
+		'(google.com, 1.1.1.1, github.com), then the tunnel via the bypass server and the router WireGuard, if any. Up to 3 minutes.'),
+	test_speed: _('Same as “Check sites” plus a 15 s speed test: download and upload, directly and through the tunnel. Up to 4 minutes.'),
 	subs_update: _('Download all enabled subscriptions and rebuild the xray config; if it changed, restart xray.'),
 	modem_reset: _('Cut USB power for 5 s, wait for the modem to power up and register. The connection drops for 1–3 minutes.'),
 	unlock: _('Clear the cell lock in the modem, restore all bands, restart the modem and wait for registration.')
@@ -1131,8 +1131,10 @@ return view.extend({
 	resultRow: function(r) {
 		const ok = r.held == 'да', h = HELD[r.held] || [ r.held, C.gray ], v = VERDICT[r.verdict] || [ r.verdict || '—', C.gray ];
 		const [ wl, ex ] = ok ? siteItems(r.details) : [ [], [] ];
-		const tun = !ok ? '' : r.tun == 'да' ? icon('✓', IC.ok, _('the tunnel via the bypass server works'))
+		const tun = !ok ? '' : r.tun == 'да' ? icon('✓', IC.ok, _('the tunnel via the bypass server works') + (r.tunt > 0 ? ', ' + _('came up in %s s').format(r.tunt) : ''))
 			: r.tun == 'нет' ? icon('✕', IC.bad, _('the tunnel did not come up')) : icon('—', IC.gray, _('not checked: the default route is not via the modem'));
+		const wg = !this.wgCol ? [] : [ !ok ? '' : r.wg == 'да' ? icon('✓', IC.ok, _('works directly through the modem'))
+			: r.wg == 'нет' ? icon('✕', IC.bad, _('the server does not answer')) : icon('—', IC.gray, _('not checked: it does not go via the modem')) ];
 		const speed = this.speedCols ? (ok ? [
 			speedText(r.down, r.up, _('directly through the modem: download / upload') + (r.dsrc == 'ya' ? '; ' + _('download from the Yandex CDN — cloudflare is blocked') : ''),
 				r.dsrc == 'ya' ? E('sup', {}, ' ya') : ''),
@@ -1152,15 +1154,17 @@ return view.extend({
 			E('span', { 'style': 'white-space:nowrap' }, [ E('b', {}, `PCI ${r.pci}`), ` / ${r.earfcn} / ${r.band}`, r.enb ? E('br') : '', r.enb ? E('small', {}, `eNB ${r.enb}`) : '' ]),
 			signalText(r.rsrp, r.sinr),
 			ok ? chip(v[0], v[1]) : '—',
-			E('span', {}, wl), E('span', {}, ex), tun, ...speed,
+			E('span', {}, wl), E('span', {}, ex), tun, ...wg, ...speed,
 			r.url ? E('a', { 'href': r.url, 'target': '_blank', 'rel': 'noreferrer', 'style': 'white-space:nowrap' }, _('tower ↗')) : ''
 		].map(c => E('td', {}, c)));
 	},
 
 	resultTable: function(rows) {
 		this.speedCols = rows.some(r => r.test == 'speed');
+		this.wgCol = rows.some(r => r.wg == 'да' || r.wg == 'нет');
 		const DIRECT = _('Direct ↓ / ↑'), TUNNEL = _('Tunnel ↓ / ↑');
 		const head = [ '', _('Target'), _('Lock'), _('Cell'), _('Signal'), _('Mode'), _('Whitelist'), _('Outside the list'), _('Tunnel'),
+			...(this.wgCol ? [ 'WireGuard' ] : []),
 			...(this.speedCols ? [ DIRECT, TUNNEL ] : []), '4cells' ];
 		const hint = {
 			[_('Lock')]: _('whether the modem stayed on the locked cell: ✓ held, ↷ the network moved it elsewhere, ✕ no registration or the modem refused'),

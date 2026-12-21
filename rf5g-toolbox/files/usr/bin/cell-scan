@@ -48,6 +48,10 @@ H5G=/usr/share/5gmodem/health.sh
 WL_URLS="https://ya.ru https://www.gosuslugi.ru https://vk.com"
 EX_URLS="https://www.google.com/generate_204 https://1.1.1.1 https://github.com"
 TUN_URL=https://www.gstatic.com/generate_204
+# После смены соты xray заново ищет рабочий сервер, и это дольше одной попытки: 18.12.2026 одна и та же сота
+# давала «туннель есть» до перезапуска модема и «нет» сразу после. Ждём, повторяя попытки.
+TUN_WAIT=90
+WG_WAIT=45
 # замер скорости: SPEED_T секунд на каждый замер, скорость = принято (отдано) / время
 SPEED_T=15
 SPEED_DOWN="https://speed.cloudflare.com/__down?bytes=50000000"
@@ -350,7 +354,49 @@ probe() {  # $1 устройство, $2 url → код HTTP или 000
 	curl -s -k -m 8 -o /dev/null -w '%{http_code}' --interface "$1" "$2" 2>/dev/null; true
 }
 
-# проверка сайтов; печатает «вердикт wl=… ex=… tun=…»
+# маршрут по умолчанию — через устройство $1 (модем)?
+via_dev() { ip route show default | head -1 | grep -q "dev $1 "; }
+# Туннель через сервер обхода: попытки до $2 с. Печатает «да СЕКУНДЫ», «нет -» или «- -» — маршрут по умолчанию
+# не через модем (в том числе ушёл в Wi-Fi за время проверки: такой ответ был бы не про соту).
+tun_check() {  # $1 — устройство модема, $2 — сколько ждать
+	t0=$(uptime_s)
+	while :; do
+		via_dev $1 || { echo "- -"; return; }
+		if curl -s -m 15 -o /dev/null -x $SOCKS $TUN_URL; then
+			via_dev $1 && echo "да $(($(uptime_s) - t0))" || echo "- -"
+			return
+		fi
+		[ $(($(uptime_s) - t0 + 5)) -lt $2 ] || { echo "нет -"; return; }
+		sleep 5
+	done
+}
+uptime_s() { cut -d. -f1 /proc/uptime; }
+# WireGuard/AmneziaWG роутера с адресом сервера в туннеле (allowed_ips /32): «интерфейс адрес_сервера endpoint»
+wg_peer() {
+	for tool in wg awg; do
+		command -v $tool >/dev/null || continue
+		for i in $($tool show interfaces 2>/dev/null); do
+			$tool show $i allowed-ips | while read key ips; do
+				ip4=$(echo "$ips" | tr ' ' '\n' | sed -n 's,^\([0-9.]*\)/32$,\1,p' | head -1)
+				ep=$($tool show $i endpoints | awk -v k="$key" '$1 == k { print $2 }' | sed 's/:[0-9]*$//; s/[][]//g')
+				[ -n "$ip4" ] && [ -n "$ep" ] && [ "$ep" != "(none)" ] && { echo "$i $ip4 $ep"; break; }
+			done
+		done
+	done | head -1
+}
+# WireGuard напрямую через модем: пинг сервера внутри туннеля, до $5 с → да | нет | - (сам туннель идёт не через модем)
+wg_check() {  # $1 — устройство модема, $2 $3 $4 — из wg_peer, $5 — сколько ждать
+	t0=$(uptime_s)
+	while :; do
+		ip route get "$4" 2>/dev/null | grep -q "dev $1 " || { echo -; return; }
+		ping -c 2 -W 3 -I $2 $3 >/dev/null 2>&1 && { echo да; return; }
+		[ $(($(uptime_s) - t0)) -lt $5 ] || { echo нет; return; }
+		sleep 2
+	done
+}
+
+# проверка сайтов; печатает «вердикт wl=… ex=… tun=… tunt=… wg=…»: tunt — за сколько секунд поднялся туннель,
+# wg — WireGuard роутера напрямую через модем
 # сайт с ходом: $1 id, $2 url → код HTTP (000 — нет ответа), один повтор
 site() {
 	h=$(host $2); prog run "$PP$1" "$h" "checking…"
@@ -372,24 +418,36 @@ check() {
 	i=0; for u in $EX_URLS; do i=$((i + 1)); prog wait "${PP}ex$i" "$(host $u)" "waiting"; done
 	prog sub "Tunnel"
 	prog wait "${PP}tun" "via the bypass server" "waiting"
+	wgp=$(wg_peer); [ -n "$wgp" ] && prog wait "${PP}wg" "WireGuard" "waiting"
 	i=0; for u in $WL_URLS; do i=$((i + 1)); wn=$((wn + 1)); c=$(site wl$i $u); [ "$c" != 000 ] && wl=$((wl + 1)); det="$det $(host $u):$c"; done
 	det="$det |"
 	i=0; for u in $EX_URLS; do i=$((i + 1)); en=$((en + 1)); c=$(site ex$i $u); [ "$c" != 000 ] && ex=$((ex + 1)); det="$det $(host $u):$c"; done
 	# туннель проверяем, только если маршрут по умолчанию через модем (иначе socks уйдёт в Wi-Fi)
-	tun=-
-	if ip route show default | head -1 | grep -q "dev $d "; then
-		tun=нет
-		prog run "${PP}tun" "via the bypass server" "checking (up to %s s)…" 15
-		if curl -s -m 15 -o /dev/null -x $SOCKS $TUN_URL; then tun=да; prog ok "${PP}tun" "via the bypass server" "works"
-		else prog fail "${PP}tun" "via the bypass server" "did not come up"; fi
-	else
-		prog skip "${PP}tun" "via the bypass server" "not checked: the default route is not via the modem"
+	# ничего не открылось или xray не запущен — долго ждать нечего
+	tw=$TUN_WAIT; { [ $((wl + ex)) = 0 ] || ! pidof xray >/dev/null; } && tw=15
+	via_dev $d && prog run "${PP}tun" "via the bypass server" "checking (up to %s s)…" $tw
+	r=$(tun_check $d $tw); tun=${r% *}; tunt=${r#* }
+	case "$tun" in
+		да) prog ok "${PP}tun" "via the bypass server" "works, came up in %s s" "$tunt" ;;
+		нет) prog fail "${PP}tun" "via the bypass server" "did not come up in %s s" $tw ;;
+		*) prog skip "${PP}tun" "via the bypass server" "not checked: the default route is not via the modem" ;;
+	esac
+	wg=-
+	if [ -n "$wgp" ]; then
+		ww=$WG_WAIT; [ $((wl + ex)) = 0 ] && ww=5
+		prog run "${PP}wg" "WireGuard" "checking (up to %s s)…" $ww
+		wg=$(wg_check $d $wgp $ww)
+		case "$wg" in
+			да) prog ok "${PP}wg" "WireGuard" "works directly through the modem" ;;
+			нет) prog fail "${PP}wg" "WireGuard" "the server does not answer" ;;
+			*) prog skip "${PP}wg" "WireGuard" "not checked: it does not go via the modem" ;;
+		esac
 	fi
 	if [ $ex -gt 0 ]; then v=ОТКРЫТО
 	elif [ $wl -gt 0 ]; then v=БЕЛЫЙ_СПИСОК
 	else v=НЕТ_ИНТЕРНЕТА
 	fi
-	echo "$v wl=$wl/$wn ex=$ex/$en tun=$tun [$det ]"
+	echo "$v wl=$wl/$wn ex=$ex/$en tun=$tun tunt=$tunt wg=$wg [$det ]"
 }
 # итог проверки: $1 — строка check → VS (ok|warn|fail), VT (шаблон), VA, VB (параметры)
 verdict_vars() {
@@ -471,7 +529,7 @@ rec() {
 	v=$(echo "$3" | awk '{print $1}'); wl=$(echo "$3" | sed -n 's/.*wl=\([^ ]*\).*/\1/p')
 	ex=$(echo "$3" | sed -n 's/.*ex=\([^ ]*\).*/\1/p'); tun=$(echo "$3" | sed -n 's/.*tun=\([^ ]*\).*/\1/p')
 	det=$(echo "$3" | sed -n 's/.*\[ *\(.*\) *\].*/\1/p')
-	sp=; for col in down dsrc up tdown tup; do sp="$sp	$(echo "$3" | sed -n "s/.* $col=\([^ ]*\).*/\1/p")"; done
+	sp=; for col in down dsrc up tdown tup tunt wg; do sp="$sp	$(echo "$3" | sed -n "s/.* $col=\([^ ]*\).*/\1/p")"; done
 	printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' \
 		"$RUN" "$FAM" "$1" "$2" "${10}" "${11}" "$4" "$5" "$6" "${12}" "$7" "$8" "$v" "$wl" "$ex" "$tun" "$det" \
 		"$(cells_url ${10} ${11} ${12})" "$(date '+%T')" "$MODE" "$TEST" "$sp" >> $TSV
@@ -577,6 +635,7 @@ cmd_scan() {
 	[ -s $TSV ] || printf 'run\tmodel\ttarget\theld\tplmn\ttac\tpci\tearfcn\tband\tenb\trsrp\tsinr\tverdict\twl\tex\ttun\tdetails\turl\ttime\tmode\n' > $TSV
 	# колонки замера скорости (файл старого вида дополняется)
 	head -1 $TSV | grep -q "	test	" || sed -i "1s/\$/$(printf '\ttest\tdown\tdsrc\tup\ttdown\ttup')/" $TSV
+	head -1 $TSV | grep -q "	wg$" || sed -i "1s/\$/$(printf '\ttunt\twg')/" $TSV
 	{ echo; echo "== $RUN $FAM $mode $TEST PLMN $7 TAC $8"; } >> $LOG
 	say "== $RUN $FAM $mode $TEST"   # метка прогона: по ней страница LuCI берёт строки текущего поиска
 	prog sec "Without lock: PCI %s / EARFCN %s / %s, RSRP %s dBm" "$1" "$2" "$3" "$4"

@@ -213,8 +213,8 @@ msgid "Direct ↓ / ↑"
 msgstr "Напрямую ↓ / ↑"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:56
-msgid "Directly through the modem, bypassing the tunnel: the whitelist (ya.ru, gosuslugi.ru, vk.com) and outside it (google.com, 1.1.1.1, github.com), then the tunnel via the bypass server. About a minute."
-msgstr "Напрямую через модем, мимо туннеля: белый список (ya.ru, gosuslugi.ru, vk.com) и вне его (google.com, 1.1.1.1, github.com), затем туннель через сервер обхода. Около минуты."
+msgid "Directly through the modem, bypassing the tunnel: the whitelist (ya.ru, gosuslugi.ru, vk.com) and outside it (google.com, 1.1.1.1, github.com), then the tunnel via the bypass server and the router WireGuard, if any. Up to 3 minutes."
+msgstr "Напрямую через модем, мимо туннеля: белый список (ya.ru, gosuslugi.ru, vk.com) и вне его (google.com, 1.1.1.1, github.com), затем туннель через сервер обхода и WireGuard роутера, если он есть. До 3 минут."
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:201
 msgid "Done"
@@ -484,8 +484,8 @@ msgid "Run:"
 msgstr "Прогон:"
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:58
-msgid "Same as “Check sites” plus a 15 s speed test: download and upload, directly and through the tunnel. 1.5–2 minutes."
-msgstr "То же, что «Проверить сайты», и замер скорости по 15 с: скачивание и отдача напрямую и через туннель. 1,5–2 минуты."
+msgid "Same as “Check sites” plus a 15 s speed test: download and upload, directly and through the tunnel. Up to 4 minutes."
+msgstr "То же, что «Проверить сайты», и замер скорости по 15 с: скачивание и отдача напрямую и через туннель. До 4 минут."
 
 #: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:335 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:450 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:489
 msgid "Save"
@@ -1267,8 +1267,8 @@ msgid "without lock"
 msgstr "без фиксации"
 
 #: rf5g-toolbox/files/usr/bin/cell-scan:280
-msgid "works"
-msgstr "работает"
+msgid "works, came up in %s s"
+msgstr "работает, поднялся за %s с"
 
 #: rf5g-toolbox/files/usr/bin/cell-scan:142
 msgid "writing to the modem…"
@@ -1797,3 +1797,21 @@ msgstr "«Выбрать» в строке сразу делает соту пр
 
 msgid "whether the modem stayed on the locked cell: ✓ held, ↷ the network moved it elsewhere, ✕ no registration or the modem refused"
 msgstr "удержался ли модем на зафиксированной соте: ✓ удержалась, ↷ сеть увела на другую, ✕ нет регистрации или модем отказал"
+
+msgid "came up in %s s"
+msgstr "поднялся за %s с"
+
+msgid "did not come up in %s s"
+msgstr "не поднялся за %s с"
+
+msgid "works directly through the modem"
+msgstr "работает напрямую через модем"
+
+msgid "the server does not answer"
+msgstr "сервер не отвечает"
+
+msgid "not checked: it does not go via the modem"
+msgstr "не проверялся: идёт не через модем"
+
+msgid "WireGuard"
+msgstr "WireGuard"
