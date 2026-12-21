@@ -41,11 +41,11 @@ msgstr ""
 msgid "%s KB"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:499
+#: rf5g-toolbox/files/usr/bin/cell-scan:503
 msgid "%s Mbit/s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:499
+#: rf5g-toolbox/files/usr/bin/cell-scan:503
 msgid "%s Mbit/s (Yandex CDN)"
 msgstr ""
 
@@ -73,7 +73,7 @@ msgstr ""
 msgid "%s servers (whitelist %s, regular %s)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:515 rf5g-toolbox/files/usr/bin/cell-scan:517
+#: rf5g-toolbox/files/usr/bin/cell-scan:519 rf5g-toolbox/files/usr/bin/cell-scan:521
 msgid "%s s…"
 msgstr ""
 
@@ -113,11 +113,11 @@ msgstr ""
 msgid "A full file becomes modem.log.1, older copies shift and the oldest is deleted, so the log never takes more than its size × (copies + 1). On flash it survives reboots and firmware upgrades; switching moves the existing log."
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:95
+#: rf5g-toolbox/files/usr/bin/sim-guard:114
 msgid "AT+CFUN=1,1 done, ModemManager started"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:91
+#: rf5g-toolbox/files/usr/bin/sim-guard:110
 msgid "AT+CFUN=1,1, ModemManager in %s s…"
 msgstr ""
 
@@ -201,15 +201,15 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1166 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1366 rf5g-toolbox/files/usr/bin/cell-scan:711
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1166 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1366 rf5g-toolbox/files/usr/bin/cell-scan:715
 msgid "Cell"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:654
+#: rf5g-toolbox/files/usr/bin/cell-scan:658
 msgid "Cell %s of up to %s: EARFCN %s %s, RSRP %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:655
+#: rf5g-toolbox/files/usr/bin/cell-scan:659
 msgid "Cell %s of up to %s: PCI %s / EARFCN %s %s, RSRP %s"
 msgstr ""
 
@@ -229,11 +229,11 @@ msgstr ""
 msgid "Cell:"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:704
+#: rf5g-toolbox/files/usr/bin/cell-scan:708
 msgid "Cells checked: %s; without restrictions: %s (including the current one without lock)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:929 rf5g-toolbox/files/usr/bin/cell-scan:713
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:929 rf5g-toolbox/files/usr/bin/cell-scan:717
 msgid "Check"
 msgstr ""
 
@@ -301,7 +301,7 @@ msgstr ""
 msgid "Could not switch (%s)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:710
+#: rf5g-toolbox/files/usr/bin/cell-scan:714
 msgid "Current cell"
 msgstr ""
 
@@ -393,7 +393,7 @@ msgstr ""
 msgid "Fallback threshold — at least 3 minutes"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:687
+#: rf5g-toolbox/files/usr/bin/cell-scan:691
 msgid "Finishing"
 msgstr ""
 
@@ -401,7 +401,7 @@ msgstr ""
 msgid "GitHub is unreachable (directly and via the tunnel)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:407
+#: rf5g-toolbox/files/usr/bin/cell-scan:410
 msgid "HTTP %s"
 msgstr ""
 
@@ -409,7 +409,7 @@ msgstr ""
 msgid "HTTP %s (redirect — the site is reachable)"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:181 rf5g-toolbox/files/usr/bin/cell-scan:408
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:181 rf5g-toolbox/files/usr/bin/cell-scan:411
 msgid "HTTP %s — answered with an error"
 msgstr ""
 
@@ -441,7 +441,7 @@ msgstr ""
 msgid "Installed version:"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:617
+#: rf5g-toolbox/files/usr/bin/cell-scan:621
 msgid "Interrupted — removing the cell lock"
 msgstr ""
 
@@ -525,15 +525,15 @@ msgstr ""
 msgid "Mode: off, soft or hard"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:417 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:487 rf5g-toolbox/files/usr/bin/cell-scan:720
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:417 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:487 rf5g-toolbox/files/usr/bin/cell-scan:724
 msgid "Modem"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:689 rf5g-toolbox/files/usr/bin/cell-scan:696 rf5g-toolbox/files/usr/bin/cell-scan:699
+#: rf5g-toolbox/files/usr/bin/cell-scan:693 rf5g-toolbox/files/usr/bin/cell-scan:700 rf5g-toolbox/files/usr/bin/cell-scan:703
 msgid "Modem back"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:734
+#: rf5g-toolbox/files/usr/bin/cell-scan:738
 msgid "Modem is online: PCI %s / EARFCN %s / %s"
 msgstr ""
 
@@ -549,7 +549,7 @@ msgstr ""
 msgid "Modem port"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:91 rf5g-toolbox/files/usr/bin/sim-guard:95
+#: rf5g-toolbox/files/usr/bin/sim-guard:110 rf5g-toolbox/files/usr/bin/sim-guard:114
 msgid "Modem reset"
 msgstr ""
 
@@ -561,7 +561,7 @@ msgstr ""
 msgid "Modem restart by USB power, SIM guard, modem log"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:81 rf5g-toolbox/files/usr/bin/sim-guard:83
+#: rf5g-toolbox/files/usr/bin/sim-guard:100 rf5g-toolbox/files/usr/bin/sim-guard:102
 msgid "ModemManager"
 msgstr ""
 
@@ -589,7 +589,7 @@ msgstr ""
 msgid "New subscription"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:459
+#: rf5g-toolbox/files/usr/bin/cell-scan:463
 msgid "No internet: no site opened"
 msgstr ""
 
@@ -597,7 +597,7 @@ msgstr ""
 msgid "No lines for this filter."
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:457
+#: rf5g-toolbox/files/usr/bin/cell-scan:461
 msgid "No restrictions: %s of %s sites outside the whitelist opened"
 msgstr ""
 
@@ -661,23 +661,23 @@ msgstr ""
 msgid "Outside the list"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:417
+#: rf5g-toolbox/files/usr/bin/cell-scan:420
 msgid "Outside the whitelist — directly through the modem"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:696
+#: rf5g-toolbox/files/usr/bin/cell-scan:700
 msgid "PCI %s / EARFCN %s / %s, RSRP %s dBm"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:662
+#: rf5g-toolbox/files/usr/bin/cell-scan:666
 msgid "PCI %s / EARFCN %s / %s, RSRP %s dBm, SINR %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:711
+#: rf5g-toolbox/files/usr/bin/cell-scan:715
 msgid "PCI %s / EARFCN %s / %s, RSRP %s dBm, SINR %s, %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:733
+#: rf5g-toolbox/files/usr/bin/cell-scan:737
 msgid "PCI %s / EARFCN %s / %s, RSRP %s dBm, address in %s s"
 msgstr ""
 
@@ -729,7 +729,7 @@ msgstr ""
 msgid "Refresh neighbours (polls the modem)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:658 rf5g-toolbox/files/usr/bin/cell-scan:662 rf5g-toolbox/files/usr/bin/cell-scan:681
+#: rf5g-toolbox/files/usr/bin/cell-scan:662 rf5g-toolbox/files/usr/bin/cell-scan:666 rf5g-toolbox/files/usr/bin/cell-scan:685
 msgid "Registration"
 msgstr ""
 
@@ -749,7 +749,7 @@ msgstr ""
 msgid "Remove lock"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:822
+#: rf5g-toolbox/files/usr/bin/cell-scan:826
 msgid "Removing the cell lock"
 msgstr ""
 
@@ -761,7 +761,7 @@ msgstr ""
 msgid "Restart the modem by cutting USB power? The connection drops for 1–3 minutes."
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:465 rf5g-toolbox/files/usr/bin/cell-scan:657 rf5g-toolbox/files/usr/bin/cell-scan:666
+#: rf5g-toolbox/files/usr/bin/cell-scan:469 rf5g-toolbox/files/usr/bin/cell-scan:661 rf5g-toolbox/files/usr/bin/cell-scan:670
 msgid "Result"
 msgstr ""
 
@@ -813,7 +813,7 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:617
+#: rf5g-toolbox/files/usr/bin/cell-scan:621
 msgid "Search interrupted, cell lock removed"
 msgstr ""
 
@@ -857,11 +857,11 @@ msgstr ""
 msgid "Size: 16–8192 KB"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:467
+#: rf5g-toolbox/files/usr/bin/cell-scan:471
 msgid "Speed"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:503
+#: rf5g-toolbox/files/usr/bin/cell-scan:507
 msgid "Speed — %s s per measurement"
 msgstr ""
 
@@ -973,7 +973,7 @@ msgstr ""
 msgid "The log is empty yet."
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:740
+#: rf5g-toolbox/files/usr/bin/cell-scan:744
 msgid "The modem did not register within 3 minutes — sim-guard will take care of it"
 msgstr ""
 
@@ -1017,7 +1017,7 @@ msgstr ""
 msgid "Traffic goes through"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1166 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1228 rf5g-toolbox/files/usr/bin/cell-scan:419
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1166 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1228 rf5g-toolbox/files/usr/bin/cell-scan:422
 msgid "Tunnel"
 msgstr ""
 
@@ -1033,7 +1033,7 @@ msgstr ""
 msgid "USB errors in dmesg: %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:71 rf5g-toolbox/files/usr/bin/sim-guard:80
+#: rf5g-toolbox/files/usr/bin/sim-guard:89 rf5g-toolbox/files/usr/bin/sim-guard:99
 msgid "USB power"
 msgstr ""
 
@@ -1101,15 +1101,15 @@ msgstr ""
 msgid "Whitelist bypass"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:415
+#: rf5g-toolbox/files/usr/bin/cell-scan:418
 msgid "Whitelist — directly through the modem, bypassing the tunnel"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:458
+#: rf5g-toolbox/files/usr/bin/cell-scan:462
 msgid "Whitelist: only listed sites open (%s of %s)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:421 rf5g-toolbox/files/usr/bin/cell-scan:438 rf5g-toolbox/files/usr/bin/cell-scan:441
+#: rf5g-toolbox/files/usr/bin/cell-scan:424 rf5g-toolbox/files/usr/bin/cell-scan:442 rf5g-toolbox/files/usr/bin/cell-scan:445
 msgid "WireGuard"
 msgstr ""
 
@@ -1117,7 +1117,7 @@ msgstr ""
 msgid "Without VPN"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:641
+#: rf5g-toolbox/files/usr/bin/cell-scan:645
 msgid "Without lock: PCI %s / EARFCN %s / %s, RSRP %s dBm"
 msgstr ""
 
@@ -1177,7 +1177,7 @@ msgstr ""
 msgid "cells."
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:428 rf5g-toolbox/files/usr/bin/cell-scan:438
+#: rf5g-toolbox/files/usr/bin/cell-scan:431 rf5g-toolbox/files/usr/bin/cell-scan:442
 msgid "checking (up to %s s)…"
 msgstr ""
 
@@ -1185,7 +1185,7 @@ msgstr ""
 msgid "checking GitHub…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:402 rf5g-toolbox/files/usr/bin/rf5g-update:135 rf5g-toolbox/files/usr/bin/rf5g-upgrade:118
+#: rf5g-toolbox/files/usr/bin/cell-scan:405 rf5g-toolbox/files/usr/bin/rf5g-update:135 rf5g-toolbox/files/usr/bin/rf5g-upgrade:118
 msgid "checking…"
 msgstr ""
 
@@ -1193,11 +1193,11 @@ msgstr ""
 msgid "clearing in the modem…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:508
+#: rf5g-toolbox/files/usr/bin/cell-scan:512
 msgid "cloudflare is blocked — Yandex CDN, %s s…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:506 rf5g-toolbox/files/usr/bin/cell-scan:511
+#: rf5g-toolbox/files/usr/bin/cell-scan:510 rf5g-toolbox/files/usr/bin/cell-scan:515
 msgid "cloudflare, %s s…"
 msgstr ""
 
@@ -1209,11 +1209,11 @@ msgstr ""
 msgid "copy %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:80
+#: rf5g-toolbox/files/usr/bin/sim-guard:99
 msgid "cut and restored"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:71
+#: rf5g-toolbox/files/usr/bin/sim-guard:89
 msgid "cut for %s s…"
 msgstr ""
 
@@ -1233,7 +1233,7 @@ msgstr ""
 msgid "did not come up"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:432
+#: rf5g-toolbox/files/usr/bin/cell-scan:435
 msgid "did not come up in %s s"
 msgstr ""
 
@@ -1245,7 +1245,7 @@ msgstr ""
 msgid "direct — without VPN"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:467
+#: rf5g-toolbox/files/usr/bin/cell-scan:471
 msgid "direct ↓/↑ %s / %s, tunnel ↓/↑ %s / %s Mbit/s"
 msgstr ""
 
@@ -1293,11 +1293,11 @@ msgstr ""
 msgid "download from the Yandex CDN — cloudflare is blocked"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:504 rf5g-toolbox/files/usr/bin/cell-scan:506 rf5g-toolbox/files/usr/bin/cell-scan:508
+#: rf5g-toolbox/files/usr/bin/cell-scan:508 rf5g-toolbox/files/usr/bin/cell-scan:510 rf5g-toolbox/files/usr/bin/cell-scan:512
 msgid "download, direct"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:505 rf5g-toolbox/files/usr/bin/cell-scan:515
+#: rf5g-toolbox/files/usr/bin/cell-scan:509 rf5g-toolbox/files/usr/bin/cell-scan:519
 msgid "download, tunnel"
 msgstr ""
 
@@ -1341,7 +1341,7 @@ msgstr ""
 msgid "failed (blocked or no connection)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:133
+#: rf5g-toolbox/files/usr/bin/sim-guard:162
 msgid "failed: neither USB power nor AT reset worked"
 msgstr ""
 
@@ -1485,11 +1485,11 @@ msgstr ""
 msgid "no answer"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:179 rf5g-toolbox/files/usr/bin/cell-scan:406
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:179 rf5g-toolbox/files/usr/bin/cell-scan:409
 msgid "no answer (connection reset or timeout)"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:404
+#: rf5g-toolbox/files/usr/bin/cell-scan:407
 msgid "no answer, retrying…"
 msgstr ""
 
@@ -1509,7 +1509,7 @@ msgstr ""
 msgid "no known cells on EARFCN %s"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:305 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1221 rf5g-toolbox/files/usr/bin/cell-scan:681
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:305 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1221 rf5g-toolbox/files/usr/bin/cell-scan:685
 msgid "no registration"
 msgstr ""
 
@@ -1545,7 +1545,7 @@ msgstr ""
 msgid "no subscriptions"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:681 rf5g-toolbox/files/usr/bin/cell-scan:739
+#: rf5g-toolbox/files/usr/bin/cell-scan:685 rf5g-toolbox/files/usr/bin/cell-scan:743
 msgid "none within %s s"
 msgstr ""
 
@@ -1553,11 +1553,11 @@ msgstr ""
 msgid "none — set up"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1137 rf5g-toolbox/files/usr/bin/cell-scan:443
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1137 rf5g-toolbox/files/usr/bin/cell-scan:447
 msgid "not checked: it does not go via the modem"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1135 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1231 rf5g-toolbox/files/usr/bin/cell-scan:433
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1135 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1231 rf5g-toolbox/files/usr/bin/cell-scan:436
 msgid "not checked: the default route is not via the modem"
 msgstr ""
 
@@ -1573,7 +1573,7 @@ msgstr ""
 msgid "not downloaded — the previous copy is kept"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:671
+#: rf5g-toolbox/files/usr/bin/cell-scan:675
 msgid "not held: the network moved the modem to PCI %s / EARFCN %s / %s — not checked"
 msgstr ""
 
@@ -1585,11 +1585,11 @@ msgstr ""
 msgid "not measured"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:498
+#: rf5g-toolbox/files/usr/bin/cell-scan:502
 msgid "not measured: the tunnel did not come up"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:699
+#: rf5g-toolbox/files/usr/bin/cell-scan:703
 msgid "not registered yet — sim-guard will take care of it"
 msgstr ""
 
@@ -1613,7 +1613,7 @@ msgstr ""
 msgid "nothing opened"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:666
+#: rf5g-toolbox/files/usr/bin/cell-scan:670
 msgid "nothing opened — retrying in %s s"
 msgstr ""
 
@@ -1765,11 +1765,11 @@ msgstr ""
 msgid "speed, tunnel upload up to %s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:83
+#: rf5g-toolbox/files/usr/bin/sim-guard:102
 msgid "started"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/sim-guard:81
+#: rf5g-toolbox/files/usr/bin/sim-guard:100
 msgid "starting in %s s…"
 msgstr ""
 
@@ -1789,7 +1789,7 @@ msgstr ""
 msgid "the modem did not respond"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:712
+#: rf5g-toolbox/files/usr/bin/cell-scan:716
 msgid "the modem is not on a cell now"
 msgstr ""
 
@@ -1797,7 +1797,7 @@ msgstr ""
 msgid "the modem refused"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:657
+#: rf5g-toolbox/files/usr/bin/cell-scan:661
 msgid "the modem refused the lock — skipping"
 msgstr ""
 
@@ -1813,7 +1813,7 @@ msgstr ""
 msgid "the rf5g service is disabled — the config is saved"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1137 rf5g-toolbox/files/usr/bin/cell-scan:442
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1137 rf5g-toolbox/files/usr/bin/cell-scan:446
 msgid "the server does not answer"
 msgstr ""
 
@@ -1845,15 +1845,15 @@ msgstr ""
 msgid "tunnel ↑ %s Mbit/s"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:504 rf5g-toolbox/files/usr/bin/cell-scan:511
+#: rf5g-toolbox/files/usr/bin/cell-scan:508 rf5g-toolbox/files/usr/bin/cell-scan:515
 msgid "upload, direct"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:505 rf5g-toolbox/files/usr/bin/cell-scan:517
+#: rf5g-toolbox/files/usr/bin/cell-scan:509 rf5g-toolbox/files/usr/bin/cell-scan:521
 msgid "upload, tunnel"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:420 rf5g-toolbox/files/usr/bin/cell-scan:428 rf5g-toolbox/files/usr/bin/cell-scan:431
+#: rf5g-toolbox/files/usr/bin/cell-scan:423 rf5g-toolbox/files/usr/bin/cell-scan:431 rf5g-toolbox/files/usr/bin/cell-scan:434
 msgid "via the bypass server"
 msgstr ""
 
@@ -1865,19 +1865,19 @@ msgstr ""
 msgid "via the tunnel for up to"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:211 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:321 rf5g-toolbox/files/usr/bin/cell-scan:416
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:211 luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:321 rf5g-toolbox/files/usr/bin/cell-scan:419
 msgid "waiting"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:658
+#: rf5g-toolbox/files/usr/bin/cell-scan:662
 msgid "waiting (up to %s s)…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:689
+#: rf5g-toolbox/files/usr/bin/cell-scan:693
 msgid "waiting for registration…"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:723
+#: rf5g-toolbox/files/usr/bin/cell-scan:727
 msgid "waiting… %s s"
 msgstr ""
 
@@ -1909,11 +1909,11 @@ msgstr ""
 msgid "without lock"
 msgstr ""
 
-#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1136 rf5g-toolbox/files/usr/bin/cell-scan:441
-msgid "works directly through the modem"
+#: luci-app-rf5g-toolbox/htdocs/luci-static/resources/view/rf5g/main.js:1136 rf5g-toolbox/files/usr/bin/cell-scan:445
+msgid "works through the modem"
 msgstr ""
 
-#: rf5g-toolbox/files/usr/bin/cell-scan:431
+#: rf5g-toolbox/files/usr/bin/cell-scan:434
 msgid "works, came up in %s s"
 msgstr ""
 

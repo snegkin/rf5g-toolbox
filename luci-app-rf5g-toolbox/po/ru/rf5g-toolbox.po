@@ -1804,8 +1804,8 @@ msgstr "поднялся за %s с"
 msgid "did not come up in %s s"
 msgstr "не поднялся за %s с"
 
-msgid "works directly through the modem"
-msgstr "работает напрямую через модем"
+msgid "works through the modem"
+msgstr "работает через модем"
 
 msgid "the server does not answer"
 msgstr "сервер не отвечает"

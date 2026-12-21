@@ -384,11 +384,14 @@ wg_peer() {
 		done
 	done | head -1
 }
-# WireGuard напрямую через модем: пинг сервера внутри туннеля, до $5 с → да | нет | - (сам туннель идёт не через модем)
+# WireGuard через модем: пинг сервера внутри туннеля, до $5 с → да | нет | - (сам туннель идёт не через модем).
+# Endpoint на 127.* — пакеты WireGuard несёт местная программа (xray, WireGuard внутри HTTPS): она выходит
+# по маршруту по умолчанию.
+wg_via() { case "$2" in 127.*) via_dev $1 ;; *) ip route get "$2" 2>/dev/null | grep -q "dev $1 " ;; esac; }
 wg_check() {  # $1 — устройство модема, $2 $3 $4 — из wg_peer, $5 — сколько ждать
 	t0=$(uptime_s)
 	while :; do
-		ip route get "$4" 2>/dev/null | grep -q "dev $1 " || { echo -; return; }
+		wg_via $1 "$4" || { echo -; return; }
 		ping -c 2 -W 3 -I $2 $3 >/dev/null 2>&1 && { echo да; return; }
 		[ $(($(uptime_s) - t0)) -lt $5 ] || { echo нет; return; }
 		sleep 2
@@ -396,7 +399,7 @@ wg_check() {  # $1 — устройство модема, $2 $3 $4 — из wg_p
 }
 
 # проверка сайтов; печатает «вердикт wl=… ex=… tun=… tunt=… wg=…»: tunt — за сколько секунд поднялся туннель,
-# wg — WireGuard роутера напрямую через модем
+# wg — WireGuard роутера через модем
 # сайт с ходом: $1 id, $2 url → код HTTP (000 — нет ответа), один повтор
 site() {
 	h=$(host $2); prog run "$PP$1" "$h" "checking…"
@@ -434,11 +437,12 @@ check() {
 	esac
 	wg=-
 	if [ -n "$wgp" ]; then
-		ww=$WG_WAIT; [ $((wl + ex)) = 0 ] && ww=5
+		ww=$WG_WAIT; case "$wgp" in *\ 127.*) ww=$TUN_WAIT ;; esac   # внутри HTTPS — дольше: новое соединение
+		[ $((wl + ex)) = 0 ] && ww=5
 		prog run "${PP}wg" "WireGuard" "checking (up to %s s)…" $ww
 		wg=$(wg_check $d $wgp $ww)
 		case "$wg" in
-			да) prog ok "${PP}wg" "WireGuard" "works directly through the modem" ;;
+			да) prog ok "${PP}wg" "WireGuard" "works through the modem" ;;
 			нет) prog fail "${PP}wg" "WireGuard" "the server does not answer" ;;
 			*) prog skip "${PP}wg" "WireGuard" "not checked: it does not go via the modem" ;;
 		esac

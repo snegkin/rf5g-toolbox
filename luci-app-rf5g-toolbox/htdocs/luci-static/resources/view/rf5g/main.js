@@ -1133,7 +1133,7 @@ return view.extend({
 		const [ wl, ex ] = ok ? siteItems(r.details) : [ [], [] ];
 		const tun = !ok ? '' : r.tun == 'да' ? icon('✓', IC.ok, _('the tunnel via the bypass server works') + (r.tunt > 0 ? ', ' + _('came up in %s s').format(r.tunt) : ''))
 			: r.tun == 'нет' ? icon('✕', IC.bad, _('the tunnel did not come up')) : icon('—', IC.gray, _('not checked: the default route is not via the modem'));
-		const wg = !this.wgCol ? [] : [ !ok ? '' : r.wg == 'да' ? icon('✓', IC.ok, _('works directly through the modem'))
+		const wg = !this.wgCol ? [] : [ !ok ? '' : r.wg == 'да' ? icon('✓', IC.ok, _('works through the modem'))
 			: r.wg == 'нет' ? icon('✕', IC.bad, _('the server does not answer')) : icon('—', IC.gray, _('not checked: it does not go via the modem')) ];
 		const speed = this.speedCols ? (ok ? [
 			speedText(r.down, r.up, _('directly through the modem: download / upload') + (r.dsrc == 'ya' ? '; ' + _('download from the Yandex CDN — cloudflare is blocked') : ''),
