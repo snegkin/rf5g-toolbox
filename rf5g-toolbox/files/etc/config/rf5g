@@ -19,6 +19,11 @@ config log 'log'
 	option size '256'
 	option keep '1'
 
+# sim-guard: lte_return 1 — модем дольше 15 минут в 3G/2G при разрешённом LTE возвращать в LTE (не чаще
+# раза в час, связь прерывается до минуты); 0 — не трогать (LTE на месте нет)
+config guard 'guard'
+	option lte_return '1'
+
 # автообновление RF5G Toolbox из релизов GitHub: auto — дней между установками (0 — выключено)
 config upgrade 'upgrade'
 	option auto '0'

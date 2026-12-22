@@ -275,6 +275,7 @@ const methods = {
 				},
 				modem: modem(),
 				pref: pref(),
+				lte_return: (() => { let c = cursor(); c.load('rf5g'); return c.get('rf5g', 'guard', 'lte_return') != '0'; })(),
 				wan: trim(sh("ip route show default | head -1 | sed -n 's/.* dev \\([^ ]*\\).*/\\1/p'")),
 				scan: scan_state(),
 				version: trim(readfile('/usr/share/rf5g/version'))
@@ -398,6 +399,19 @@ const methods = {
 			c.set('rf5g', 'log', 'keep', `${k}`);
 			c.save('rf5g'); c.commit('rf5g');
 			if (stat('/usr/bin/modem-log')) sh('/usr/bin/modem-log move 2>/dev/null');
+			return { ok: true };
+		}
+	},
+
+	// возвращать ли модем из 3G/2G в LTE (sim-guard)
+	guard_set: {
+		args: { lte_return: true },
+		call: function(req) {
+			if (!stat('/etc/config/rf5g')) writefile('/etc/config/rf5g', '');
+			let c = cursor(); c.load('rf5g');
+			c.set('rf5g', 'guard', 'guard');
+			c.set('rf5g', 'guard', 'lte_return', req.args?.lte_return ? '1' : '0');
+			c.save('rf5g'); c.commit('rf5g');
 			return { ok: true };
 		}
 	},

@@ -6,6 +6,8 @@
 # остаётся в failed, пока модем не перезапустить по питанию. 3) Модем совсем пропал с шины USB (или не
 # появился после загрузки) — снять питание с контроллера, где он был: через 3 минуты, ещё дважды через 10 минут,
 # дальше раз в час. 21.12.2026: модем исчез, порт писал «Cannot enable», и сторож молчал — искал его по cdc-wdm.
+# 4) Модем застрял в 3G/2G дольше 15 минут при разрешённом LTE — вернуть в LTE (не чаще раза в час).
+#    Выключается галочкой на странице LuCI (uci rf5g.guard.lte_return=0).
 #   sim-guard          — проверка (для cron); не чаще раза в 10 минут что-то меняет
 #   sim-guard status   — слоты SIM и состояние модема
 #   sim-guard reset    — перезапустить модем сейчас (снятие VBUS / AT+CFUN=1,1); вешается на кнопку
@@ -250,6 +252,56 @@ if [ $stuck = 1 ]; then
 	exit 0
 fi
 rm -f $S/stuck
+
+# Модем ушёл в 3G/2G и не возвращается: пока идёт обмен, сеть и модем сами в LTE не переходят (22.12.2026:
+# два часа в 3G при соте LTE −77 dBm). На время поиска (до 45 с) оставить только 4G, затем в любом случае
+# вернуть прежний режим. Режим без 4G выбран руками — не трогать.
+SLOW_WAIT=${SLOW_WAIT:-900}; SLOW_COOLDOWN=${SLOW_COOLDOWN:-3600}
+tech() { mmcli -m "$M" -K 2>/dev/null | sed -n 's/^modem\.generic\.access-technologies\.value\[[0-9]*\] *: *//p' | tr '\n' ' '; }
+set_modes() { # $1 — разрешённые через «|», $2 — предпочтение
+	if [ -n "$2" ] && [ "$2" != none ]; then mmcli -m "$M" --set-allowed-modes="$1" --set-preferred-mode="$2"
+	else mmcli -m "$M" --set-allowed-modes="$1"; fi >/dev/null 2>&1
+}
+back_to_lte() {
+	local allowed="$1" pref="$2" i t=0 found=
+	i=$(pick_iface)
+	trap 'set_modes "$allowed" "$pref"; exit 1' INT TERM HUP
+	if set_modes 4g; then
+		while [ $t -lt 45 ]; do
+			sleep 5; t=$((t + 5))
+			case "$(tech)" in *lte*|*5gnr*) case "$(state state)" in registered|connected) found=1; break ;; esac ;; esac
+		done
+	else
+		log "режим «только 4G» модем не принял"
+	fi
+	set_modes "$allowed" "$pref" || { sleep 3; set_modes "$allowed" "$pref"; } || log "прежний режим сети ($allowed) не вернулся"
+	trap - INT TERM HUP
+	sleep 5
+	# смена режима рвёт соединение, netifd сам его не поднимает; выключенный руками интерфейс не трогать
+	[ "$(state state)" = connected ] || [ -z "$i" ] ||
+		[ "$(ifstatus $i 2>/dev/null | jsonfilter -e @.autostart)" != true ] || ifup $i
+	[ -n "$found" ] && log "модем вернулся в LTE за $t с" || log "LTE не найден за $t с, остаюсь на прежнем режиме"
+}
+slow=
+if [ -n "$M" ] && [ "$(uci -q get rf5g.guard.lte_return)" != 0 ]; then
+	case "$st" in registered|connected)
+		case "$(tech)" in *lte*|*5gnr*|*unknown*|"") ;; *) slow=1 ;; esac ;;
+	esac
+fi
+if [ -n "$slow" ]; then
+	modes=$(state current-modes)	# «allowed: 3g, 4g; preferred: 4g»
+	allowed=$(echo "$modes" | sed -n 's/.*allowed: *\([^;]*\).*/\1/p' | tr -d ' ' | tr ',' '|')
+	pref=$(echo "$modes" | sed -n 's/.*preferred: *\([^;]*\).*/\1/p' | tr -d ' ')
+	case "|$allowed|" in *"|4g|"*) ;; *) rm -f $S/slow; exit 0 ;; esac
+	since=$(cat $S/slow 2>/dev/null); [ -n "$since" ] || { echo $now > $S/slow; exit 0; }
+	[ $((now - since)) -ge $SLOW_WAIT ] || exit 0
+	l=$(cat $S/slow_last 2>/dev/null); [ -z "$l" ] || [ $((now - l)) -ge $SLOW_COOLDOWN ] || exit 0
+	echo $now > $S/slow_last
+	log "модем в $(tech)уже $((now - since)) с — ищу LTE"
+	back_to_lte "$allowed" "$pref"
+	exit 0
+fi
+rm -f $S/slow
 
 [ -n "$M" ] || exit 0
 [ "$st" = failed ] || exit 0

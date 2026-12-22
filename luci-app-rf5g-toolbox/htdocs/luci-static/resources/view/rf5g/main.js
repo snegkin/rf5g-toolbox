@@ -23,6 +23,7 @@ const callUplinkSet = rpc.declare({ object: 'luci.rf5g', method: 'uplink_set', p
 const callModemSwitch = rpc.declare({ object: 'luci.rf5g', method: 'modem_switch', params: [ 'path' ] });
 const callModemLog = rpc.declare({ object: 'luci.rf5g', method: 'modem_log', params: [ 'lines' ] });
 const callLogSet = rpc.declare({ object: 'luci.rf5g', method: 'log_set', params: [ 'storage', 'size', 'keep' ] });
+const callGuardSet = rpc.declare({ object: 'luci.rf5g', method: 'guard_set', params: [ 'lte_return' ] });
 const callMenuCheck = rpc.declare({ object: 'luci.rf5g', method: 'menu_check' });
 const callUpgradeAuto = rpc.declare({ object: 'luci.rf5g', method: 'upgrade_auto', params: [ 'days' ] });
 const callSubs = rpc.declare({ object: 'luci.rf5g', method: 'subs_list' });
@@ -414,11 +415,14 @@ return view.extend({
 	// не перестраиваются и не сворачиваются); текст — каждые 5 с, списки — по net_info раз в 30 с ----
 	renderNet: function() {
 		this.nv = { wan: E('div'), modem: E('div'), modemText: E('div'), port: E('div'), lock: E('div') };
+		this.lteCb = E('input', { 'type': 'checkbox', 'change': ev => this.setLteReturn(ev.target) });
 		return E('div', { 'class': 'rf5g-kv', 'style': 'margin-top:.5em' }, [
 			row(_('Default route'), this.nv.wan),
 			row(_('Modem'), [ this.nv.modem, this.nv.modemText ]),
 			row(_('Modem port'), this.nv.port),
-			row(_('Cell lock'), this.nv.lock)
+			row(_('Cell lock'), this.nv.lock),
+			row(_('Return to LTE'), E('label', { 'title': _('At most once an hour; the connection drops for up to a minute. Turn off where there is no LTE.') },
+				[ this.lteCb, ' ', _('if the modem stays on 3G/2G for over 15 minutes') ]))
 		].flat());
 	},
 
@@ -430,6 +434,7 @@ return view.extend({
 			: _('ModemManager does not see a modem');
 		this.nv.port.textContent = m.port ? (/^cdc-wdm/.test(m.port) ? `${m.port} (MBIM/QMI)` : _('%s (AT, PPP — sim-guard will restart ModemManager)').format(m.port)) : '—';
 		this.nv.lock.replaceChildren(tabLink('cell', s.locked ? `${lockText(s.locked)}${s.active ? ` (${_('search in progress')})` : ''}` : _('none — set up')));
+		if (!this.lteCb.disabled) this.lteCb.checked = st.lte_return !== false;
 		this.wanNow = st.wan;
 		if (!this.wanSel) this.nv.wan.textContent = st.wan || '—';
 	},
@@ -468,6 +473,16 @@ return view.extend({
 
 	loadNet: function() {
 		return callNetInfo().then(ni => this.drawNetInfo(ni || {}));
+	},
+
+	setLteReturn: function(cb) {
+		const on = cb.checked;
+		cb.disabled = true;
+		return callGuardSet(on).then(r => {
+			if (!r.ok) { cb.checked = !on; ui.addNotification(null, E('p', errText(r)), 'warning'); }
+		}).catch(e => {
+			cb.checked = !on; ui.addNotification(null, E('p', e.message), 'warning');
+		}).finally(() => { cb.disabled = false; });
 	},
 
 	setUplink: async function(sel, prev) {

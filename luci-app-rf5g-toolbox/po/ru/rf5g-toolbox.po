@@ -1821,3 +1821,12 @@ msgstr "direct-wl — без VPN, пока прямой путь работае�
 
 msgid "Direct, bypass under whitelists"
 msgstr "Напрямую, при белых списках — обход"
+
+msgid "Return to LTE"
+msgstr "Возврат в LTE"
+
+msgid "if the modem stays on 3G/2G for over 15 minutes"
+msgstr "если модем дольше 15 минут в 3G/2G"
+
+msgid "At most once an hour; the connection drops for up to a minute. Turn off where there is no LTE."
+msgstr "Не чаще раза в час; связь прерывается до минуты. Выключите, если LTE на месте нет."
