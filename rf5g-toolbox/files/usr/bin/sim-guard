@@ -8,6 +8,9 @@
 # дальше раз в час. 21.12.2026: модем исчез, порт писал «Cannot enable», и сторож молчал — искал его по cdc-wdm.
 # 4) Модем застрял в 3G/2G дольше 15 минут при разрешённом LTE — вернуть в LTE (не чаще раза в час).
 #    Выключается галочкой на странице LuCI (uci rf5g.guard.lte_return=0).
+# 5) Модем в сети, но сеанс данных потерян, а интерфейс так и числится поднятым со старым адресом
+#    (23.12.2026: 23 часа без связи, помогла перезагрузка) — через 4 минуты переподключить интерфейс,
+#    дважды не помогло — перезапуск модема по питанию, дальше раз в час.
 #   sim-guard          — проверка (для cron); не чаще раза в 10 минут что-то меняет
 #   sim-guard status   — слоты SIM и состояние модема
 #   sim-guard reset    — перезапустить модем сейчас (снятие VBUS / AT+CFUN=1,1); вешается на кнопку
@@ -252,6 +255,33 @@ if [ $stuck = 1 ]; then
 	exit 0
 fi
 rm -f $S/stuck
+
+# Сеанса данных нет: ModemManager видит модем в сети (registered), а не connected. netifd об обрыве не
+# узнаёт — интерфейс «up» с прежним адресом, сам не переподключается. Выключенный руками не трогать.
+DATA_WAIT=${DATA_WAIT:-240}
+nodata=
+case "$st" in registered|enabled|disabled)
+	i=$(pick_iface)
+	[ -n "$i" ] && [ "$(ifstatus $i 2>/dev/null | jsonfilter -e @.autostart)" = true ] && nodata=1 ;;
+esac
+if [ -n "$nodata" ]; then
+	since=$(cat $S/nodata 2>/dev/null); [ -n "$since" ] || { echo $now > $S/nodata; exit 0; }
+	[ $((now - since)) -ge $DATA_WAIT ] || exit 0
+	n=$(cat $S/nodata_n 2>/dev/null || echo 0)
+	[ "$n" -lt 3 ] && wait=$DATA_WAIT || wait=3600
+	l=$(cat $S/nodata_last 2>/dev/null); [ -z "$l" ] || [ $((now - l)) -ge $wait ] || exit 0
+	n=$((n + 1)); echo $n > $S/nodata_n; echo $now > $S/nodata_last
+	log "модем в сети ($st), но сеанса данных нет $((now - since)) с, попытка $n"
+	if [ $n -lt 3 ]; then
+		log "переподключаю интерфейс $i"
+		ifup $i
+	else
+		echo $now > $S/last
+		usbpower $n
+	fi
+	exit 0
+fi
+[ "$st" != connected ] || rm -f $S/nodata $S/nodata_n $S/nodata_last
 
 # Модем ушёл в 3G/2G и не возвращается: пока идёт обмен, сеть и модем сами в LTE не переходят (22.12.2026:
 # два часа в 3G при соте LTE −77 dBm). На время поиска (до 45 с) оставить только 4G, затем в любом случае
